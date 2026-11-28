@@ -12,30 +12,35 @@ namespace MindDuck.Client.Networking
 {
     public sealed class WebSocketGameConnection : IGameConnection
     {
-                public event Action<RoomJoined> RoomJoined;
-                public event Action<MatchStarted> MatchStarted;
-                public event Action<StateUpdate> StateUpdated;
-                public event Action<DecisionRequired> DecisionRequired;
-                public event Action<ActionRejected> ActionRejected;
-                public event Action<bool, int> OpponentConnectionChanged;
-                public event Action<MatchEnded> MatchEnded;
-                public event Action ConnectionLost;
-                public event Action<Error> Error;
+        public event Action<RoomJoined> RoomJoined;
+        public event Action<MatchStarted> MatchStarted;
+        public event Action<StateUpdate> StateUpdated;
+        public event Action<DecisionRequired> DecisionRequired;
+        public event Action<ActionRejected> ActionRejected;
+        public event Action<bool, int> OpponentConnectionChanged;
+        public event Action<MatchEnded> MatchEnded;
+        public event Action ConnectionLost;
+        public event Action<Error> Error;
 
         private WebSocket websocket;
 
         public Task ConnectAsync(string url)
         {
+            var tcs = new TaskCompletionSource<bool>();
 
-            websocket = new WebSocket($"ws://{url}");
+            websocket = new WebSocket($"{url}");
 
             websocket.OnOpen += () => {
                 Debug.Log("Connection open!");
+                tcs.TrySetResult(true);
             };
-            websocket.OnError += (e) => Debug.Log("Error! " + e);
+            websocket.OnError += (e) => {
+                Debug.Log("Error! " + e);
+                tcs.TrySetException(new Exception(e));
+                };
             websocket.OnClose += (code) => {
                 Debug.Log("Connection closed!");
-                ConnectionLost.Invoke();
+                ConnectionLost?.Invoke();
             };
 
             websocket.OnMessage += (bytes) =>
@@ -49,48 +54,49 @@ namespace MindDuck.Client.Networking
                 object payload;
                 switch (typeName)
                 {
-                    case "RoomJoined":
+                    case nameof(RoomJoined):
                         payload = root["payload"]!.ToObject(typeof(MindDuck.Contracts.RoomJoined))!;
-                        RoomJoined.Invoke((MindDuck.Contracts.RoomJoined)payload);
+                        RoomJoined?.Invoke((MindDuck.Contracts.RoomJoined)payload);
                         break;
-                    case "MatchStarted":
+                    case nameof(MatchStarted):
                         payload = root["payload"]!.ToObject(typeof(MindDuck.Contracts.MatchStarted))!;
-                        MatchStarted.Invoke((MindDuck.Contracts.MatchStarted)payload);
+                        MatchStarted?.Invoke((MindDuck.Contracts.MatchStarted)payload);
                         break;
-                    case "StateUpdated":
+                    case nameof(StateUpdate):
                         payload = root["payload"]!.ToObject(typeof(MindDuck.Contracts.StateUpdate))!;
-                        StateUpdated.Invoke((MindDuck.Contracts.StateUpdate)payload);
+                        StateUpdated?.Invoke((MindDuck.Contracts.StateUpdate)payload);
                         break;
-                    case "DecisionRequired":
+                    case nameof(DecisionRequired):
                         payload = root["payload"]!.ToObject(typeof(MindDuck.Contracts.DecisionRequired))!;
-                        DecisionRequired.Invoke((MindDuck.Contracts.DecisionRequired)payload);
+                        DecisionRequired?.Invoke((MindDuck.Contracts.DecisionRequired)payload);
                         break;
-                    case "ActionRejected":
+                    case nameof(ActionRejected):
                         payload = root["payload"]!.ToObject(typeof(MindDuck.Contracts.ActionRejected))!;
-                        ActionRejected.Invoke((MindDuck.Contracts.ActionRejected)payload);
+                        ActionRejected?.Invoke((MindDuck.Contracts.ActionRejected)payload);
                         break;
-                    case "OpponentDisconnected":
+                    case nameof(OpponentDisconnected):
                         payload = root["payload"]!.ToObject(typeof(MindDuck.Contracts.OpponentDisconnected))!;
-                        OpponentConnectionChanged.Invoke(true, (int)payload);
+                        OpponentConnectionChanged?.Invoke(false, (int)payload);
                         break;
-                    case "OpponentReconnected":
-                        OpponentConnectionChanged.Invoke(false, 0);
+                    case nameof(OpponentReconnected):
+                        OpponentConnectionChanged?.Invoke(true, 0);
                         break;
-                    case "MatchEnded":
+                    case nameof(MatchEnded):
                         payload = root["payload"]!.ToObject(typeof(MindDuck.Contracts.MatchEnded))!;
-                        MatchEnded.Invoke((MindDuck.Contracts.MatchEnded)payload);
+                        MatchEnded?.Invoke((MindDuck.Contracts.MatchEnded)payload);
                         break;
-                    case "Error":
+                    case nameof(Error):
                         payload = root["payload"]!.ToObject(typeof(MindDuck.Contracts.Error))!;
-                        Error.Invoke((MindDuck.Contracts.Error)payload);
+                        Error?.Invoke((MindDuck.Contracts.Error)payload);
                         break;
                     default:
                         throw new InvalidOperationException($"Unknown type: {typeName}");
                 }
             };
 
-            //await websocket.Connect();
-            return Task.CompletedTask;
+            _ = websocket.Connect();
+
+            return tcs.Task;
         }
 
         public async void JoinRoom(string roomCode, string nickname)
@@ -100,9 +106,8 @@ namespace MindDuck.Client.Networking
                 RoomCode = roomCode,
                 Nickname = nickname
             };
-            string json = JsonConvert.SerializeObject(message);
-            byte[] bytesToSend = Encoding.UTF8.GetBytes(json);
-            await websocket.Send(bytesToSend);
+            string json = Envelop(message);
+            await websocket.SendText(json);
         }
 
         public async void Rejoin(string roomCode, string playerToken)
@@ -113,9 +118,8 @@ namespace MindDuck.Client.Networking
                 PlayerToken = playerToken
                 
             };
-            string json = JsonConvert.SerializeObject(message);
-            byte[] bytesToSend = Encoding.UTF8.GetBytes(json);
-            await websocket.Send(bytesToSend);
+            string json = Envelop(message);
+            await websocket.SendText(json);
         }
         
         public async void PlayCard(int cardInstanceId)
@@ -124,9 +128,8 @@ namespace MindDuck.Client.Networking
             {
                 CardInstanceId = cardInstanceId
             };
-            string json = JsonConvert.SerializeObject(message);
-            byte[] bytesToSend = Encoding.UTF8.GetBytes(json);
-            await websocket.Send(bytesToSend);
+            string json = Envelop(message);
+            await websocket.SendText(json);
         }
 
         public async void Attack(int creatureInstanceId)
@@ -135,9 +138,8 @@ namespace MindDuck.Client.Networking
             {
                 CreatureInstanceId = creatureInstanceId
             };
-            string json = JsonConvert.SerializeObject(message);
-            byte[] bytesToSend = Encoding.UTF8.GetBytes(json);
-            await websocket.Send(bytesToSend);
+            string json = Envelop(message);
+            await websocket.SendText(json);
         }
 
         public async void SubmitDecision(int decisionId, string optionId)
@@ -147,17 +149,21 @@ namespace MindDuck.Client.Networking
                 DecisionId = decisionId,
                 OptionId = optionId
             };
-            string json = JsonConvert.SerializeObject(message);
-            byte[] bytesToSend = Encoding.UTF8.GetBytes(json);
-            await websocket.Send(bytesToSend);
+            string json = Envelop(message);
+            await websocket.SendText(json);
         }
 
         public async void LeaveRoom()
         {
             LeaveRoom message = new LeaveRoom{};
-            string json = JsonConvert.SerializeObject(message);
-            byte[] bytesToSend = Encoding.UTF8.GetBytes(json);
-            await websocket.Send(bytesToSend);
+            string json = Envelop(message);
+            await websocket.SendText(json);
+        }
+
+        private static string Envelop(object obj) {
+            JObject envelope = new JObject(new JProperty("type", obj.GetType().Name));
+            envelope.Add("payload", JObject.FromObject(obj));
+            return JsonConvert.SerializeObject(envelope);
         }
     }
 }

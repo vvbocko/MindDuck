@@ -680,8 +680,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a721f8f1e922392a88bdb404bdaa06ef, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ConnectButtonScript
-  url: {fileID: 1527909177}
-  port: {fileID: 567532164}
 --- !u!114 &545033457
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -966,6 +964,7 @@ GameObject:
   - component: {fileID: 754763505}
   - component: {fileID: 754763504}
   - component: {fileID: 754763503}
+  - component: {fileID: 754763507}
   m_Layer: 5
   m_Name: MatchCanvas
   m_TagString: Untagged
@@ -1061,6 +1060,18 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0, y: 0}
+--- !u!114 &754763507
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 754763502}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c484616da09fc2485908fc96c59e0881, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::test
 --- !u!1 &1387014814
 GameObject:
   m_ObjectHideFlags: 0
@@ -1508,8 +1519,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 63ac7cae150742f869574db2d87778a3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::test
-  button: {fileID: 545033457}
-  text: {fileID: 1503725139}
 --- !u!1 &1527909176
 GameObject:
   m_ObjectHideFlags: 0
