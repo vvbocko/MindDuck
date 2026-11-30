@@ -20,6 +20,11 @@ namespace MindDuck.Server.Services
             return roomCode;
         }
 
+        public void CreateRoomWithCode(string roomCode)
+        {
+            _rooms.TryAdd(roomCode, new Room(roomCode));
+        }
+
 
         public Room? GetRoom(string roomCode)
         {

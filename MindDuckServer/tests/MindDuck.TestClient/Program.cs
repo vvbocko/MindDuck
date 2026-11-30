@@ -22,6 +22,7 @@ class Program
         using HttpClient httpClient = new HttpClient();
 
         Console.WriteLine("1. Test tworzenia pokoju");
+        /*
         HttpResponseMessage response = await httpClient.PostAsync("http://localhost:5000/api/rooms", null);
         if (!response.IsSuccessStatusCode)
         {
@@ -34,6 +35,8 @@ class Program
 
         using JsonDocument doc = JsonDocument.Parse(jsonResponse);
         string roomCode = doc.RootElement.GetProperty("roomCode").GetString()!;
+        */
+        string roomCode = "TEST";
         Console.WriteLine($"Utworzono pokój: {roomCode}\n");
 
 

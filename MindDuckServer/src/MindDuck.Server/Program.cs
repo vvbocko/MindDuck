@@ -40,6 +40,12 @@ builder.Services.AddTransient<GameWebSocketHandler>();
 
 var app = builder.Build();
 
+string? fixedRoomCode = builder.Configuration["Dev:FixedRoomCode"];
+if (!string.IsNullOrWhiteSpace(fixedRoomCode))
+{
+    app.Services.GetRequiredService<RoomManager>().CreateRoomWithCode(fixedRoomCode);
+}
+
 app.UseWebSockets();
 
 // endpointy API tutaj beda
