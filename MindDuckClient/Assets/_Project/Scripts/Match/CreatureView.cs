@@ -14,16 +14,20 @@ namespace MindDuck.Client.Match
         public void Show(CreatureDto creature, CardDefinitionDto definition)
         {
             card.Show(creature.InstanceId, definition);
-
-            if (exhaustedOverlay != null)
-            {
-                exhaustedOverlay.SetActive(creature.IsExhausted);
-            }
+            SetExhausted(creature.IsExhausted);
         }
 
         public void SetHighlighted(bool isHighlighted)
         {
             card.SetHighlighted(isHighlighted);
+        }
+
+        public void SetExhausted(bool isExhausted)
+        {
+            if (exhaustedOverlay != null)
+            {
+                exhaustedOverlay.SetActive(isExhausted);
+            }
         }
     }
 }

@@ -11,6 +11,11 @@ namespace MindDuck.Client.Match
         [SerializeField] private CreatureView creaturePrefab;
         [SerializeField] private Transform layoutContainer;
 
+        private readonly Dictionary<int, CreatureView> _views = new Dictionary<int, CreatureView>();
+
+        private readonly HashSet<int> _idsInState = new HashSet<int>();
+        private readonly List<int> _idsToRemove = new List<int>();
+
         public event Action<int> CreatureClicked;
 
         private ICardCatalog _catalog;
@@ -22,28 +27,73 @@ namespace MindDuck.Client.Match
 
         public void Show(IReadOnlyList<CreatureDto> creatures, ICollection<int> highlightIds)
         {
-            Clear();
-
+            _idsInState.Clear();
             foreach (CreatureDto creature in creatures)
             {
-                CreatureView view = Instantiate(creaturePrefab, layoutContainer);
+                _idsInState.Add(creature.InstanceId);
+            }
 
-                _catalog.TryGet(creature.DefinitionId, out var definition);
-                view.Show(creature, definition);
+            _idsToRemove.Clear();
+            foreach (int id in _views.Keys)
+            {
+                if (!_idsInState.Contains(id))
+                {
+                    _idsToRemove.Add(id);
+                }
+            }
 
-                bool isHighlighted = highlightIds.Contains(creature.InstanceId);
-                view.SetHighlighted(isHighlighted);
+            foreach (int id in _idsToRemove)
+            {
+                RemoveObject(_views[id].gameObject);
+                _views.Remove(id);
+            }
 
-                view.Card.Clicked += id => CreatureClicked?.Invoke(id);
+            for (int i = 0; i < creatures.Count; i++)
+            {
+                CreatureDto creature = creatures[i];
+
+                if (!_views.TryGetValue(creature.InstanceId, out CreatureView view))
+                {
+                    view = CreateView(creature);
+                    _views.Add(creature.InstanceId, view);
+                }
+
+                view.SetExhausted(creature.IsExhausted);
+                view.SetHighlighted(highlightIds.Contains(creature.InstanceId));
+                SetOrder(view.transform, i);
             }
         }
 
-        private void Clear()
+        private CreatureView CreateView(CreatureDto creature)
         {
-            foreach (Transform child in layoutContainer)
+            CreatureView view = Instantiate(creaturePrefab, layoutContainer);
+
+            // Things that dont change only once
+            _catalog.TryGet(creature.DefinitionId, out var definition);
+            view.Show(creature, definition);
+
+            view.Card.Clicked += OnCreatureClicked;
+
+            return view;
+        }
+
+        private void OnCreatureClicked(int instanceId)
+        {
+            CreatureClicked?.Invoke(instanceId);
+        }
+
+        private static void SetOrder(Transform creatureTransform, int index)
+        {
+            if (creatureTransform.GetSiblingIndex() != index)
             {
-                Destroy(child.gameObject);
+                creatureTransform.SetSiblingIndex(index);
             }
+        }
+
+        private static void RemoveObject(GameObject creatureObject)
+        {
+            creatureObject.transform.SetParent(null, false);
+            Destroy(creatureObject);
         }
     }
 }
