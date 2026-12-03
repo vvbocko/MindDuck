@@ -1,20 +1,18 @@
+using UnityEngine;
 using System;
-using System.Net.Http;
 
 using MindDuck.Client.Networking;
-using UnityEngine;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 
 namespace MindDuck.Client.Core
 {
-    public sealed class GameConnection : MonoBehaviour
+    public sealed class GameMessenger : MonoBehaviour
     {
-        public static GameConnection Instance;
+        public static GameMessenger Instance;
         public IGameConnection connection;
+        public IRestApi Rest;
         public string debugtestwillbedeleted;
 
-        void Awake()
+        async void Awake()
         {
             if (Instance != null && Instance != this)
             {
@@ -24,16 +22,13 @@ namespace MindDuck.Client.Core
 
             Instance = this;
             DontDestroyOnLoad(gameObject);
-        }
 
-        // "async void" is OK for Unity's Start: Unity calls it, and we can "await" inside.
-        private async void Start()
-        {
             try
             {
 
 
             connection = new WebSocketGameConnection();
+            Rest = new UnityRestApi(new UnityHttpClient("http://localhost:5000"));
 
             connection.RoomJoined += (_) => Debug.Log("war is over");
             connection.Error += (_) => Debug.Log("Json");

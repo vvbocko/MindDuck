@@ -15,13 +15,13 @@ public class LobbyHandlers : MonoBehaviour
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
-        GameConnection.Instance.connection.MatchStarted += OnMatchStarted;
+        GameMessenger.Instance.connection.MatchStarted += OnMatchStarted;
         test.onClick.AddListener(Test);
     }
 
     void OnDestroy()
     {
-        GameConnection.Instance.connection.MatchStarted -= OnMatchStarted;
+        GameMessenger.Instance.connection.MatchStarted -= OnMatchStarted;
         test.onClick.RemoveListener(Test);
 
     }
@@ -32,6 +32,6 @@ public class LobbyHandlers : MonoBehaviour
     }
 
     void Test() {
-        GameConnection.Instance.connection.JoinRoom(GameConnection.Instance.debugtestwillbedeleted, "O_o");
+        GameMessenger.Instance.connection.JoinRoom(GameMessenger.Instance.debugtestwillbedeleted, "O_o");
     }
 }
