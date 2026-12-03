@@ -57,6 +57,34 @@ namespace MindDuck.Client.Match
             statusText.text = "Connecting...";
         }
 
+        // gets messages form the cache that were missed while a scene was still loading and couldnt recieve them
+        public void CatchUp(MatchMessageCache cache)
+        {
+            if (cache == null) return;
+
+            if (cache.LastMatchStarted != null)
+            {
+                OnMatchStarted(cache.LastMatchStarted);
+            }
+
+            if (cache.LastStateUpdate != null)
+            {
+                OnStateUpdated(cache.LastStateUpdate);
+            }
+
+            if (cache.LastDecision != null && IsWaitingForYourDecision())
+            {
+                OnDecisionRequired(cache.LastDecision);
+            }
+        }
+
+        private bool IsWaitingForYourDecision()
+        {
+            return _state != null
+                && _state.Phase == GamePhase.AwaitingDecision
+                && _state.WaitingForSeat == _state.YourSeat;
+        }
+
         private void OnDestroy()
         {
             if (_connection == null) return;
@@ -105,8 +133,7 @@ namespace MindDuck.Client.Match
 
             statusText.text = DescribeTurn(state);
 
-            bool waitingForYourDecision = state.Phase == GamePhase.AwaitingDecision && state.WaitingForSeat == state.YourSeat;
-            if (!waitingForYourDecision)
+            if (!IsWaitingForYourDecision())
             {
                 decisionPanel.Hide();
             }

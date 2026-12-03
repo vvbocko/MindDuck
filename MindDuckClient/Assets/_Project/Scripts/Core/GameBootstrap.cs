@@ -1,6 +1,3 @@
-//   Creates the objects the game screen needs: connection and the card catalog and hands those to MatchController so it can work wit any IGameConnection
-//   The room code and nickname will come from the main menu / lobby (networking/menus owner). For now they are typed into the Inspector for testing
-
 using System;
 using MindDuck.Client.Cards;
 using MindDuck.Client.Match;
@@ -9,20 +6,19 @@ using UnityEngine;
 
 namespace MindDuck.Client.Core
 {
+    // Starts the Match screen.
+    // Normal game: the menu (GameMessenger) already connects and joins a room so that connection has to be reused
+    // Match tests: (starting on Match scene) there is no GameMessenger so the connection has to be created
     public sealed class GameBootstrap : MonoBehaviour
     {
-        [Header("Connection")]
+        [Header("Test mode only (Play pressed directly in the Match scene)")]
         [SerializeField] private bool useFakeServer = true;
         [SerializeField] private string serverUrl = "ws://localhost:5000/ws";
-
-        [Header("Test values (later from the menu)")]
         [SerializeField] private string roomCode = "TEST";
         [SerializeField] private string nickname = "Player";
 
         [Header("Scene objects")]
         [SerializeField] private MatchController matchController;
-
-        private IGameConnection _connection;
 
         // "async void" is OK for Unity's Start: Unity calls it, and we can "await" inside.
         private async void Start()
@@ -31,19 +27,22 @@ namespace MindDuck.Client.Core
             {
                 ICardCatalog catalog = new LocalCardCatalog();
 
-                if (useFakeServer)
+                GameMessenger messenger = GameMessenger.Instance;
+                if (messenger != null && messenger.connection != null)
                 {
-                    _connection = new FakeGameConnection();
-                }
-                else
-                {
-                    _connection = new WebSocketGameConnection();
+                    matchController.Initialize(messenger.connection, catalog);
+                    matchController.CatchUp(messenger.MatchCache);
+                    return;
+
                 }
 
-                matchController.Initialize(_connection, catalog);
+                IGameConnection connection = useFakeServer
+                    ? new FakeGameConnection()
+                    : new WebSocketGameConnection();
 
-                await _connection.ConnectAsync(serverUrl);
-                _connection.JoinRoom(roomCode, nickname);
+                matchController.Initialize(connection, catalog);
+                await connection.ConnectAsync(serverUrl);
+                connection.JoinRoom(roomCode, nickname);
             }
             catch (Exception exception)
             {
