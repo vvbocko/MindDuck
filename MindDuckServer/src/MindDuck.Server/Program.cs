@@ -9,6 +9,20 @@ using MindDuck.Rules.Interfaces;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("LocalWebGL", policy =>
+    {
+        policy
+            .SetIsOriginAllowed(origin =>
+                Uri.TryCreate(origin, UriKind.Absolute, out var uri)
+                && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+                && (uri.IsLoopback || string.Equals(uri.Host, "localhost", StringComparison.OrdinalIgnoreCase)))
+            .AllowAnyHeader()
+            .AllowAnyMethod();
+    });
+});
+
 var connectionString = builder.Configuration
     .GetConnectionString("MindDuck")
     ?? throw new InvalidOperationException(
@@ -46,6 +60,7 @@ if (!string.IsNullOrWhiteSpace(fixedRoomCode))
     app.Services.GetRequiredService<RoomManager>().CreateRoomWithCode(fixedRoomCode);
 }
 
+app.UseCors("LocalWebGL");
 app.UseWebSockets();
 
 // endpointy API tutaj beda
