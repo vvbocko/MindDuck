@@ -19,5 +19,19 @@ services:
       timeout: 5s
       retries: 10
 
+  server:
+    build:
+      context: ./MindDuckServer
+      dockerfile: src/MindDuck.Server/Dockerfile
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__MindDuck: "Host=db;Port=5432;Database=mindduck;Username=mindduck;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env file}"
+    ports:
+      - "${SERVER_BIND_IP:-127.0.0.1}:${SERVER_PORT:-5000}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
   mindduck_data:
