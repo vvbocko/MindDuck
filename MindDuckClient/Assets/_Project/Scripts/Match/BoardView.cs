@@ -18,6 +18,8 @@ namespace MindDuck.Client.Match
 
         public event Action<int> CreatureClicked;
 
+        public event Action<CardView, bool> CardHoverChanged;
+
         private ICardCatalog _catalog;
 
         public void Initialize(ICardCatalog catalog)
@@ -73,6 +75,7 @@ namespace MindDuck.Client.Match
             view.Show(creature, definition);
 
             view.Card.Clicked += OnCreatureClicked;
+            view.Card.HoverChanged += OnCardHoverChanged;
 
             return view;
         }
@@ -80,6 +83,11 @@ namespace MindDuck.Client.Match
         private void OnCreatureClicked(int instanceId)
         {
             CreatureClicked?.Invoke(instanceId);
+        }
+
+        private void OnCardHoverChanged(CardView card, bool isHovered)
+        {
+            CardHoverChanged?.Invoke(card, isHovered);
         }
 
         private static void SetOrder(Transform creatureTransform, int index)

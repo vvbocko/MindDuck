@@ -5,8 +5,9 @@ using System.Text;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 
-public class CardView : MonoBehaviour
+public class CardView : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
 {
     [Header("Texts")]
     [SerializeField] private TMP_Text nameText;
@@ -26,6 +27,37 @@ public class CardView : MonoBehaviour
 
     public event Action<int> Clicked;
 
+    public CardDefinitionDto Definition { get; private set; }
+
+    public event Action<CardView, bool> HoverChanged; // bool on object or left object
+
+    private bool _isHovered;
+
+    public void OnPointerEnter(PointerEventData eventData)
+    {
+        _isHovered = true;
+        HoverChanged?.Invoke(this, true);
+    }
+
+    public void OnPointerExit(PointerEventData eventData)
+    {
+        _isHovered = false;
+        HoverChanged?.Invoke(this, false);
+    }
+
+    private void OnDisable()
+    {
+        // A card can disappear while the mouse is on it (played, defeated)
+        // and so Unity wont send info of exit so we have to do it or the tooltip wouldnt disappear
+        if (_isHovered)
+        {
+            _isHovered = false;
+            HoverChanged?.Invoke(this, false);
+        }
+    }
+
+
+
     private void Awake()
     {
         if (button != null)
@@ -37,6 +69,7 @@ public class CardView : MonoBehaviour
     public void Show(int instanceId, CardDefinitionDto definition)
     {
         InstanceId = instanceId;
+        Definition = definition;
 
         if (definition == null)
         {

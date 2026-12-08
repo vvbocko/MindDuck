@@ -23,12 +23,15 @@ namespace MindDuck.Client.Match
         [SerializeField] private TMP_Text statusText;
         [SerializeField] private DecisionPanel decisionPanel;
 
+        [Header("Tooltip")]
+        [SerializeField] private CardTooltipView cardTooltip;
+        
         private static readonly List<int> NoIds = new List<int>();
 
         private IGameConnection _connection;
         private GameStateView _state;
         private int _lastSequence = -1;
-
+        
         public void Initialize(IGameConnection connection, ICardCatalog catalog)
         {
             _connection = connection;
@@ -38,10 +41,16 @@ namespace MindDuck.Client.Match
             opponentHand.Initialize(catalog);
             opponentBoard.Initialize(catalog);
 
+            // input
             yourHand.CardClicked += OnYourHandCardClicked;
             yourBoard.CreatureClicked += OnYourCreatureClicked;
             opponentBoard.CreatureClicked += OnOpponentCreatureClicked;
 
+            yourHand.CardHoverChanged += OnCardHoverChanged;
+            yourBoard.CardHoverChanged += OnCardHoverChanged;
+            opponentBoard.CardHoverChanged += OnCardHoverChanged;
+
+            //connection
             _connection.MatchStarted += OnMatchStarted;
             _connection.StateUpdated += OnStateUpdated;
             _connection.DecisionRequired += OnDecisionRequired;
@@ -51,6 +60,7 @@ namespace MindDuck.Client.Match
             _connection.ConnectionLost += OnConnectionLost;
             _connection.Error += OnError;
 
+            //decision panel
             decisionPanel.OptionChosen += OnDecisionOptionChosen;
             decisionPanel.Hide();
 
@@ -203,6 +213,21 @@ namespace MindDuck.Client.Match
 
             Debug.Log($"[MatchController] boop {creatureInstanceId}");
 
+        }
+
+        private void OnCardHoverChanged(CardView card, bool isHovered)
+        {
+            if (cardTooltip == null) return;
+
+            var cardRect = (RectTransform)card.transform;
+            if (isHovered && card.Definition != null)
+            {
+                cardTooltip.Show(CardTooltipText.Build(card.Definition), cardRect);
+            }
+            else
+            {
+                cardTooltip.Hide(cardRect);
+            }
         }
 
         private void OnDecisionOptionChosen(int decisionId, string optionId)
