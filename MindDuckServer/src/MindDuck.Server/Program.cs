@@ -61,6 +61,8 @@ if (!string.IsNullOrWhiteSpace(fixedRoomCode))
 }
 
 app.UseCors("LocalWebGL");
+app.UseDefaultFiles();
+app.UseStaticFiles();
 app.UseWebSockets();
 
 // endpointy API tutaj beda

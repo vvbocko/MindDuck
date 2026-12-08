@@ -6,6 +6,9 @@
 # dotenv files
 .env
 
+# Unity WebGL build output
+/src/MindDuck.Server/wwwroot/
+
 # User-specific files
 *.rsuser
 *.suo
