@@ -6,6 +6,7 @@ using MindDuck.Server.Services;
 using MindDuck.Rules;
 using MindDuck.Rules.Fakes;
 using MindDuck.Rules.Interfaces;
+using Microsoft.AspNetCore.StaticFiles;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -62,7 +63,10 @@ if (!string.IsNullOrWhiteSpace(fixedRoomCode))
 
 app.UseCors("LocalWebGL");
 app.UseDefaultFiles();
-app.UseStaticFiles();
+var contentTypes = new FileExtensionContentTypeProvider();
+contentTypes.Mappings[".data"] = "application/octet-stream";
+app.UseStaticFiles(new StaticFileOptions { ContentTypeProvider = contentTypes });
+
 app.UseWebSockets();
 
 // endpointy API tutaj beda
