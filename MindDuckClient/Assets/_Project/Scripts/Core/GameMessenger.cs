@@ -27,14 +27,26 @@ namespace MindDuck.Client.Core
 
             try
             {
+                string httpBaseUrl = "http://localhost:5000";
+                string webSocketUrl = "ws://localhost:5000/ws";
+
+                if (Application.platform == RuntimePlatform.WebGLPlayer
+                    && Uri.TryCreate(Application.absoluteURL, UriKind.Absolute, out var pageUri)
+                    && (pageUri.Scheme == Uri.UriSchemeHttp || pageUri.Scheme == Uri.UriSchemeHttps))
+                {
+                    string webSocketScheme = pageUri.Scheme == Uri.UriSchemeHttps ? "wss" : "ws";
+                    httpBaseUrl = pageUri.GetLeftPart(UriPartial.Authority);
+                    webSocketUrl = $"{webSocketScheme}://{pageUri.Authority}/ws";
+                }
+
                 connection = new WebSocketGameConnection();
                 MatchCache = new MatchMessageCache(connection);
-                Rest = new UnityRestApi(new UnityHttpClient("http://localhost:5000"));
+                Rest = new UnityRestApi(new UnityHttpClient(httpBaseUrl));
 
                 connection.RoomJoined += (_) => Debug.Log("war is over");
                 connection.Error += (_) => Debug.Log("Json");
             
-                await connection.ConnectAsync("ws://localhost:5000/ws");
+                await connection.ConnectAsync(webSocketUrl);
             }
             catch (Exception exception)
             {

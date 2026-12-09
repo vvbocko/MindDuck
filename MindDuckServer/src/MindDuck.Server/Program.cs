@@ -10,15 +10,27 @@ using Microsoft.AspNetCore.StaticFiles;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var allowedCorsOrigins = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+foreach (string origin in builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>())
+{
+    if (Uri.TryCreate(origin, UriKind.Absolute, out var uri)
+        && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+    {
+        allowedCorsOrigins.Add(uri.GetLeftPart(UriPartial.Authority));
+    }
+}
+
 builder.Services.AddCors(options =>
 {
-    options.AddPolicy("LocalWebGL", policy =>
+    options.AddPolicy("WebGL", policy =>
     {
         policy
             .SetIsOriginAllowed(origin =>
                 Uri.TryCreate(origin, UriKind.Absolute, out var uri)
                 && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
-                && (uri.IsLoopback || string.Equals(uri.Host, "localhost", StringComparison.OrdinalIgnoreCase)))
+                && (uri.IsLoopback
+                    || string.Equals(uri.Host, "localhost", StringComparison.OrdinalIgnoreCase)
+                    || allowedCorsOrigins.Contains(uri.GetLeftPart(UriPartial.Authority))))
             .AllowAnyHeader()
             .AllowAnyMethod();
     });
@@ -61,7 +73,7 @@ if (!string.IsNullOrWhiteSpace(fixedRoomCode))
     app.Services.GetRequiredService<RoomManager>().CreateRoomWithCode(fixedRoomCode);
 }
 
-app.UseCors("LocalWebGL");
+app.UseCors("WebGL");
 app.UseDefaultFiles();
 var contentTypes = new FileExtensionContentTypeProvider();
 contentTypes.Mappings[".data"] = "application/octet-stream";
