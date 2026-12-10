@@ -374,6 +374,7 @@ namespace MindDuck.Server.WebSockets
             var match = _matchManager.GetMatch(room.MatchId.Value);
             await SendGameStateAsync(room, match);
             await SendDecisionToDecidingPlayerAsync(room, match);
+            await HandleMatchFinishedAsync(room, match);
         }
 
         private SubmitDecisionCommand? CreateSubmitDecisionCommand(Match match, Player actingPlayer, SubmitDecision submitDecision)
@@ -503,6 +504,60 @@ namespace MindDuck.Server.WebSockets
                     Sequence = sequence,
                     State = _viewBuilder.Build(match.MatchId, state, room.Player2, PlayerSeat.P2)
                 });
+            }
+        }
+
+        private async Task HandleMatchFinishedAsync(Room room, Match match)
+        {
+            GameState state = match.GameState;
+            if (state.Phase != MindDuck.Rules.Models.GamePhase.Finished || room.MatchId == null)
+            {
+                return;
+            }
+
+            PlayerSeat? winnerSeat = null;
+            string winnerForDb = "DRAW";
+
+            if (state.WinnerPlayerId.HasValue)
+            {
+                if (room.Player1 != null && room.Player1.Id == state.WinnerPlayerId.Value)
+                {
+                    winnerSeat = PlayerSeat.P1;
+                    winnerForDb = PlayerSeat.P1.ToString();
+                }
+                else if (room.Player2 != null && room.Player2.Id == state.WinnerPlayerId.Value)
+                {
+                    winnerSeat = PlayerSeat.P2;
+                    winnerForDb = PlayerSeat.P2.ToString();
+                }
+            }
+
+            MatchEndReason reason;
+            if ((room.Player1 != null && room.Player1.Life <= 0) || (room.Player2 != null && room.Player2.Life <= 0))
+            {
+                reason = MatchEndReason.LifeZero;
+            }
+            else
+            {
+                reason = MatchEndReason.CannotAct;
+            }
+
+            await _matchRepository.FinishMatchAsync(room.MatchId.Value.ToString(), winnerForDb);
+
+            var matchEnded = new MatchEnded
+            {
+                Winner = winnerSeat,
+                Reason = reason
+            };
+
+            if (room.Player1Socket != null && room.Player1Socket.State == WebSocketState.Open)
+            {
+                await _messageSender.SendAsync(room.Player1Socket, matchEnded);
+            }
+
+            if (room.Player2Socket != null && room.Player2Socket.State == WebSocketState.Open)
+            {
+                await _messageSender.SendAsync(room.Player2Socket, matchEnded);
             }
         }
     }
