@@ -1105,8 +1105,8 @@ GameObject:
   m_Component:
   - component: {fileID: 633215209}
   - component: {fileID: 633215212}
-  - component: {fileID: 633215211}
   - component: {fileID: 633215210}
+  - component: {fileID: 633215213}
   m_Layer: 5
   m_Name: YourHand
   m_TagString: Untagged
@@ -1148,32 +1148,6 @@ MonoBehaviour:
   cardPrefab: {fileID: 5302558638626037771, guid: 690957f8a3b66234585fb7055d842bac, type: 3}
   cardBackPrefab: {fileID: 6196673592267421851, guid: 1ef1f9c3815e89e488eadc4183d5ed88, type: 3}
   layoutContainer: {fileID: 633215209}
---- !u!114 &633215211
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 633215208}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 30649d3a9faa99c48a7b1166b86bf2a0, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.HorizontalLayoutGroup
-  m_Padding:
-    m_Left: 0
-    m_Right: 0
-    m_Top: 0
-    m_Bottom: 0
-  m_ChildAlignment: 4
-  m_Spacing: 8
-  m_ChildForceExpandWidth: 0
-  m_ChildForceExpandHeight: 0
-  m_ChildControlWidth: 0
-  m_ChildControlHeight: 0
-  m_ChildScaleWidth: 0
-  m_ChildScaleHeight: 0
-  m_ReverseArrangement: 0
 --- !u!114 &633215212
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1190,12 +1164,28 @@ MonoBehaviour:
   m_MinWidth: -1
   m_MinHeight: -1
   m_PreferredWidth: -1
-  m_PreferredHeight: -1
+  m_PreferredHeight: 200
   m_FlexibleWidth: 1
   m_FlexibleHeight: -1
   m_LayoutPriority: 1
   m_MaxWidth: -1
   m_MaxHeight: -1
+--- !u!114 &633215213
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 633215208}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f155344a058f933408d717c252d54161, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MindDuck.Client.Match.HandFanLayout
+  cardSpacing: 135
+  radius: 1000
+  flipVertically: 0
+  moveSpeed: 20
 --- !u!1 &883778877
 GameObject:
   m_ObjectHideFlags: 0
@@ -1885,8 +1875,8 @@ GameObject:
   m_Component:
   - component: {fileID: 1404699207}
   - component: {fileID: 1404699210}
-  - component: {fileID: 1404699209}
   - component: {fileID: 1404699208}
+  - component: {fileID: 1404699211}
   m_Layer: 5
   m_Name: OpponentHand
   m_TagString: Untagged
@@ -1928,32 +1918,6 @@ MonoBehaviour:
   cardPrefab: {fileID: 5302558638626037771, guid: 690957f8a3b66234585fb7055d842bac, type: 3}
   cardBackPrefab: {fileID: 6196673592267421851, guid: 1ef1f9c3815e89e488eadc4183d5ed88, type: 3}
   layoutContainer: {fileID: 1404699207}
---- !u!114 &1404699209
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1404699206}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 30649d3a9faa99c48a7b1166b86bf2a0, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.HorizontalLayoutGroup
-  m_Padding:
-    m_Left: 0
-    m_Right: 0
-    m_Top: 0
-    m_Bottom: 0
-  m_ChildAlignment: 4
-  m_Spacing: 8
-  m_ChildForceExpandWidth: 0
-  m_ChildForceExpandHeight: 0
-  m_ChildControlWidth: 0
-  m_ChildControlHeight: 0
-  m_ChildScaleWidth: 0
-  m_ChildScaleHeight: 0
-  m_ReverseArrangement: 0
 --- !u!114 &1404699210
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1970,12 +1934,28 @@ MonoBehaviour:
   m_MinWidth: -1
   m_MinHeight: -1
   m_PreferredWidth: -1
-  m_PreferredHeight: -1
+  m_PreferredHeight: 200
   m_FlexibleWidth: 1
   m_FlexibleHeight: -1
   m_LayoutPriority: 1
   m_MaxWidth: -1
   m_MaxHeight: -1
+--- !u!114 &1404699211
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1404699206}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f155344a058f933408d717c252d54161, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MindDuck.Client.Match.HandFanLayout
+  cardSpacing: 100
+  radius: 700
+  flipVertically: 1
+  moveSpeed: 12
 --- !u!1 &1494532240
 GameObject:
   m_ObjectHideFlags: 0
