@@ -11,6 +11,7 @@ namespace MindDuck.Server.Models
         public string RoomCode { get; }
         public RoomStatus Status {get; private set; } = RoomStatus.WaitingForPlayers;
         public SemaphoreSlim JoinLock { get; } = new(1, 1);
+        public SemaphoreSlim RoomLock { get; } = new(1, 1);
 
         public string? Player1Nickname { get; private set; }
         public string? Player2Nickname { get; private set; }

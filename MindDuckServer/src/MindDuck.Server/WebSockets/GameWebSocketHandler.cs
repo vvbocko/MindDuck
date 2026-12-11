@@ -325,60 +325,74 @@ namespace MindDuck.Server.WebSockets
                 return;
             }
 
-            if ((currentMatch.GameState.Phase == MindDuck.Rules.Models.GamePhase.AwaitingDecision || currentMatch.GameState.Phase == MindDuck.Rules.Models.GamePhase.AwaitingBlock) && command is not SubmitDecisionCommand)
+            await room.RoomLock.WaitAsync();
+            try
             {
-                string decisionMessage;
-                switch (currentMatch.GameState.PendingDecision?.Type)
+                Match? activeMatch = _matchManager.GetMatch(room.MatchId.Value);
+                if (activeMatch == null)
                 {
-                    case DecisionType.Block:
-                        decisionMessage = "blokowanie ataku";
-                        break;
-
-                    case DecisionType.MindDuck:
-                        decisionMessage = "użycie Mindbuga";
-                        break;
-
-                    default:
-                        decisionMessage = "decyzja w toku";
-                        break;
+                    return;
                 }
-                
-                await _messageSender.SendAsync(webSocket, new ActionRejected
-                {
-                    Code = ErrorCode.IllegalMove,
-                    Message = $"Oczekiwanie na decyzję {decisionMessage}" 
-                });
-                return;
-            }
 
-            var result = _gameService.ExecuteCommand(room.MatchId.Value, actingPlayer, command);
-            if (!result.IsSuccess)
-            {
-                await _messageSender.SendAsync(webSocket, new ActionRejected
+                if ((activeMatch.GameState.Phase == MindDuck.Rules.Models.GamePhase.AwaitingDecision || activeMatch.GameState.Phase == MindDuck.Rules.Models.GamePhase.AwaitingBlock) && command is not SubmitDecisionCommand)
                 {
-                    Code = ErrorCode.IllegalMove,
-                    Message = result.ErrorMessage ?? "Niepoprawny ruch."
-                });
-                return;
-            }
+                    string decisionMessage;
+                    switch (activeMatch.GameState.PendingDecision?.Type)
+                    {
+                        case DecisionType.Block:
+                            decisionMessage = "blokowanie ataku";
+                            break;
 
-            JsonElement commandPayload = JsonSerializer.SerializeToElement(
+                        case DecisionType.MindDuck:
+                            decisionMessage = "użycie Mindbuga";
+                            break;
+
+                        default:
+                            decisionMessage = "decyzja w toku";
+                            break;
+                    }
+                    
+                    await _messageSender.SendAsync(webSocket, new ActionRejected
+                    {
+                        Code = ErrorCode.IllegalMove,
+                        Message = $"Oczekiwanie na decyzję {decisionMessage}" 
+                    });
+                    return;
+                }
+
+                var result = _gameService.ExecuteCommand(room.MatchId.Value, actingPlayer, command);
+                if (!result.IsSuccess)
+                {
+                    await _messageSender.SendAsync(webSocket, new ActionRejected
+                    {
+                        Code = ErrorCode.IllegalMove,
+                        Message = result.ErrorMessage ?? "Niepoprawny ruch."
+                    });
+                    return;
+                }
+
+                JsonElement commandPayload = JsonSerializer.SerializeToElement(
                 command,
                 command.GetType(),
                 SocketMessageSender.JsonOptions);
-            string matchEvent = JsonSerializer.Serialize(new
-            {
-                type = command.GetType().Name,
-                payload = commandPayload
-            }, SocketMessageSender.JsonOptions);
-            await _matchRepository.AppendEventsAsync(room.MatchId.Value.ToString(), actingPlayer.Id, new List<string> { matchEvent });
+                string matchEvent = JsonSerializer.Serialize(new
+                {
+                    type = command.GetType().Name,
+                    payload = commandPayload
+                }, SocketMessageSender.JsonOptions);
+                await _matchRepository.AppendEventsAsync(room.MatchId.Value.ToString(), actingPlayer.Id, new List<string> { matchEvent });
 
-            var match = _matchManager.GetMatch(room.MatchId.Value);
-            await SendGameStateAsync(room, match);
-            await SendDecisionToDecidingPlayerAsync(room, match);
-            if (match != null)
+                Match? updatedMatch = _matchManager.GetMatch(room.MatchId.Value);
+                if (updatedMatch != null)
+                {
+                    await SendGameStateAsync(room, updatedMatch);
+                    await SendDecisionToDecidingPlayerAsync(room, updatedMatch);
+                    await HandleMatchFinishedAsync(room, updatedMatch, room.MatchId.Value);
+                }
+            }
+            finally
             {
-                await HandleMatchFinishedAsync(room, match, room.MatchId.Value);
+                room.RoomLock.Release();
             }
         }
 
