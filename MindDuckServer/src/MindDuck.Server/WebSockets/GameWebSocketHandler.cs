@@ -25,6 +25,8 @@ namespace MindDuck.Server.WebSockets
         private readonly ICardService _cardService;
         private readonly IGameEngine _gameEngine;
 
+        private static readonly CompletedMatchesStore MatchEndNotifications = new CompletedMatchesStore();
+
         public GameWebSocketHandler(
             RoomManager roomManager,
             IGameService gameService,
@@ -374,7 +376,10 @@ namespace MindDuck.Server.WebSockets
             var match = _matchManager.GetMatch(room.MatchId.Value);
             await SendGameStateAsync(room, match);
             await SendDecisionToDecidingPlayerAsync(room, match);
-            await HandleMatchFinishedAsync(room, match);
+            if (match != null)
+            {
+                await HandleMatchFinishedAsync(room, match, room.MatchId.Value);
+            }
         }
 
         private SubmitDecisionCommand? CreateSubmitDecisionCommand(Match match, Player actingPlayer, SubmitDecision submitDecision)
@@ -507,10 +512,16 @@ namespace MindDuck.Server.WebSockets
             }
         }
 
-        private async Task HandleMatchFinishedAsync(Room room, Match match)
+        private async Task HandleMatchFinishedAsync(Room room, Match match, Guid matchId)
         {
             GameState state = match.GameState;
-            if (state.Phase != MindDuck.Rules.Models.GamePhase.Finished || room.MatchId == null)
+            if (state.Phase != MindDuck.Rules.Models.GamePhase.Finished)
+            {
+                return;
+            }
+
+            string matchIdText = matchId.ToString();
+            if (!MatchEndNotifications.RegisterFinishedMatch(matchIdText))
             {
                 return;
             }
@@ -532,24 +543,55 @@ namespace MindDuck.Server.WebSockets
                 }
             }
 
-            MatchEndReason reason;
-            if ((room.Player1 != null && room.Player1.Life <= 0) || (room.Player2 != null && room.Player2.Life <= 0))
-            {
-                reason = MatchEndReason.LifeZero;
-            }
-            else
-            {
-                reason = MatchEndReason.CannotAct;
-            }
+            MatchEndReason reason = GetMatchEndReason(room, state);
 
-            await _matchRepository.FinishMatchAsync(room.MatchId.Value.ToString(), winnerForDb);
+            await _matchRepository.FinishMatchAsync(matchIdText, winnerForDb);
 
-            var matchEnded = new MatchEnded
+            MatchEnded matchEnded = new MatchEnded
             {
                 Winner = winnerSeat,
                 Reason = reason
             };
 
+            await SendMatchEndedAsync(room, matchEnded);
+        }
+
+        private MatchEndReason GetMatchEndReason(Room room, GameState state)
+        {
+            bool player1ZeroLife = room.Player1 != null && room.Player1.Life <= 0;
+            bool player2ZeroLife = room.Player2 != null && room.Player2.Life <= 0;
+
+            if (player1ZeroLife || player2ZeroLife)
+            {
+                return MatchEndReason.LifeZero;
+            }
+
+            if (state.ActivePlayerId.HasValue)
+            {
+                Player? activePlayer = null;
+                foreach (Player player in state.Players)
+                {
+                    if (player.Id == state.ActivePlayerId.Value)
+                    {
+                        activePlayer = player;
+                        break;
+                    }
+                }
+
+                if (activePlayer != null)
+                {
+                    IReadOnlyList<GameCommand> legalActions = _gameEngine.GetLegalActions(state, activePlayer);
+                    if (legalActions.Count == 0)
+                    {
+                        return MatchEndReason.CannotAct;
+                    }
+                }
+            }
+            return MatchEndReason.CannotAct;
+        }
+
+        private async Task SendMatchEndedAsync(Room room, MatchEnded matchEnded)
+        {
             if (room.Player1Socket != null && room.Player1Socket.State == WebSocketState.Open)
             {
                 await _messageSender.SendAsync(room.Player1Socket, matchEnded);
@@ -562,4 +604,3 @@ namespace MindDuck.Server.WebSockets
         }
     }
 }
-
