@@ -128,7 +128,8 @@ public sealed class PostgreSqlRepositoriesTests : IAsyncLifetime
             "finished-match",
             playerOne.Id,
             new List<string> { """{"type":"PlayCard"}""", """{"type":"Attack"}""" });
-        await repository.FinishMatchAsync("finished-match", "Player One");
+        DateTimeOffset finishedAt = DateTimeOffset.UtcNow;
+        await repository.FinishMatchAsync("finished-match", "Player One", "LifeZero", finishedAt);
 
         List<MatchResult> recent = await repository.GetRecentAsync(10);
 
@@ -137,6 +138,16 @@ public sealed class PostgreSqlRepositoriesTests : IAsyncLifetime
         Assert.Equal(playerOne.Id, result.Player1Id);
         Assert.Equal(playerTwo.Id, result.Player2Id);
         Assert.Equal("Player One", result.Winner);
+
+        await using var matchConnection = await _fixture.DataSource.OpenConnectionAsync();
+        await using var matchCommand = new NpgsqlCommand(
+            "SELECT end_reason, finished_at FROM matches WHERE match_id = @match_id",
+            matchConnection);
+        matchCommand.Parameters.AddWithValue("match_id", "finished-match");
+        await using var matchReader = await matchCommand.ExecuteReaderAsync();
+        Assert.True(await matchReader.ReadAsync());
+        Assert.Equal("LifeZero", matchReader.GetString(0));
+        Assert.Equal(finishedAt.ToUnixTimeMilliseconds(), matchReader.GetFieldValue<DateTimeOffset>(1).ToUnixTimeMilliseconds());
 
         List<string> events = await GetEventsAsync("finished-match");
         Assert.Equal(new[] { """{"type":"PlayCard"}""", """{"type":"Attack"}""" }, events);
@@ -165,7 +176,12 @@ public sealed class PostgreSqlRepositoriesTests : IAsyncLifetime
     {
         var repository = new PostgreSqlMatchRepository(_fixture.DataSource);
 
-        await Assert.ThrowsAsync<KeyNotFoundException>(() => repository.FinishMatchAsync("missing-match", "Nobody"));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            repository.FinishMatchAsync(
+                "missing-match",
+                "Nobody",
+                "CannotAct",
+                DateTimeOffset.UtcNow));
     }
 
     private async Task InsertCardAsync(string id, string name, int power, string? keyword, string? artKey)

@@ -19,8 +19,13 @@ public interface IMatchRepository
         List<string> events,
         CancellationToken cancellationToken = default);
 
-    // zapisuje wynik/zwycięzcę gry
-    Task FinishMatchAsync(string matchId, string winner, CancellationToken cancellationToken = default);
+    // zapisuje wynik, powód i czas zakończenia gry
+    Task FinishMatchAsync(
+        string matchId,
+        string winner,
+        string reason,
+        DateTimeOffset finishedAt,
+        CancellationToken cancellationToken = default);
 
     // pobiera ostatnie mecze
     Task<List<MatchResult>> GetRecentAsync(int limit, CancellationToken cancellationToken = default);

@@ -535,10 +535,6 @@ namespace MindDuck.Server.WebSockets
             }
 
             string matchIdText = matchId.ToString();
-            if (!MatchEndNotifications.RegisterFinishedMatch(matchIdText))
-            {
-                return;
-            }
 
             PlayerSeat? winnerSeat = null;
             string winnerForDb = "DRAW";
@@ -558,8 +554,24 @@ namespace MindDuck.Server.WebSockets
             }
 
             MatchEndReason reason = GetMatchEndReason(room, state);
+            DateTimeOffset finishedAt = DateTimeOffset.UtcNow;
 
-            await _matchRepository.FinishMatchAsync(matchIdText, winnerForDb);
+            await _matchRepository.FinishMatchAsync(matchIdText, winnerForDb, reason.ToString(), finishedAt);
+
+            if (room.Player1 != null)
+            {
+                await _playerRepository.UpdateStatsAsync(room.Player1.Id, win: winnerSeat == PlayerSeat.P1);
+            }
+
+            if (room.Player2 != null)
+            {
+                await _playerRepository.UpdateStatsAsync(room.Player2.Id, win: winnerSeat == PlayerSeat.P2);
+            }
+
+            if (!MatchEndNotifications.RegisterFinishedMatch(matchIdText))
+            {
+                return;
+            }
 
             MatchEnded matchEnded = new MatchEnded
             {
