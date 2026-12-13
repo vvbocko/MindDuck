@@ -7,5 +7,6 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/MindDuck.TestClient/MindDuck.TestClient.csproj" />
+    <Project Path="tests/MindDuck.Rules.Tests/MindDuck.Rules.Tests.csproj" />
   </Folder>
 </Solution>
