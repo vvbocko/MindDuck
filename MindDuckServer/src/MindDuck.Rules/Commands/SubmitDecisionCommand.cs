@@ -1,7 +1,12 @@
 using MindDuck.Rules.Models;
 
 namespace MindDuck.Rules.Commands;
-public class SubmitDecisionCommand(int decitionId, DecisionType decisionType, bool accepted, int? defenderCardId = null) : GameCommand
+public class SubmitDecisionCommand(
+    int decitionId,
+    DecisionType decisionType,
+    bool accepted,
+    int? defenderCardId = null,
+    int? targetCardInstanceId = null) : GameCommand
 {
     public int DecisionId { get; } = decitionId;
 
@@ -13,4 +18,6 @@ public class SubmitDecisionCommand(int decitionId, DecisionType decisionType, bo
 
     // blocking creature
     public int? DefenderCardId { get; } = defenderCardId;
+
+    public int? TargetCardInstanceId { get; } = targetCardInstanceId;
 }

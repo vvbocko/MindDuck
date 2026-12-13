@@ -7,8 +7,10 @@ public sealed class DrawCardsEffect(CardEffectTrigger trigger, int amount) : ICa
 {
     public CardEffectTrigger Trigger { get; } = trigger;
 
-    public void Execute(GameState state, Player controller, Player opponent, Card source)
+    public CardEffectResult Execute(GameState state, Player controller, Player opponent, Card source)
     {
         controller.DrawCards(amount);
+
+        return CardEffectResult.Completed;
     }
 }

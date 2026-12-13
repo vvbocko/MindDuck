@@ -1,6 +1,14 @@
 namespace MindDuck.Rules.Models;
 
-public sealed class PendingDecision(int decisionId, DecisionType type, Player requestingPlayer, Player respondingPlayer, Card card, int? forcedDefenderCardId = null)
+public sealed class PendingDecision(
+    int decisionId,
+    DecisionType type,
+    Player requestingPlayer,
+    Player respondingPlayer,
+    Card card,
+    int? forcedDefenderCardId = null,
+    int? targetPowerGreaterThan = null,
+    PendingDecisionContinuation continuation = PendingDecisionContinuation.EndTurn)
 {
     public int DecisionId { get; } = decisionId;
 
@@ -12,6 +20,11 @@ public sealed class PendingDecision(int decisionId, DecisionType type, Player re
     
     public Card Card { get; } = card ?? throw new ArgumentNullException(nameof(card));
 
-    // used with Hunter
+    // Hunter
     public int? ForcedDefenderCardId { get; } = forcedDefenderCardId;
+
+    // ChooseTarget
+    public int? TargetPowerGreaterThan { get; } = targetPowerGreaterThan;
+
+    public PendingDecisionContinuation Continuation { get; } = continuation;
 }
