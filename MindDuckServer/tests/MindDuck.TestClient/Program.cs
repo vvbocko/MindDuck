@@ -203,8 +203,72 @@ class Program
         Console.WriteLine($"Player1 po decyzji bloku - oczekiwano: {nameof(StateUpdate)}, otrzymano: {defenderAfterBlock?.Type ?? "null"}");
 
 
-        await playerP1.CloseAsync(WebSocketCloseStatus.NormalClosure, "koniec", CancellationToken.None);
-        await playerP2.CloseAsync(WebSocketCloseStatus.NormalClosure, "koniec", CancellationToken.None);
+        Console.WriteLine("\n\n10. Test wyjścia z pokoju - LeaveRoom");
+        await SendEnvelopeAsync(playerP1, new LeaveRoom());
+        Envelope? p2AfterLeave = await ReceiveEnvelopeAsync(playerP2);
+        Console.WriteLine($"Player2 po LeaveRoom - oczekiwano: {nameof(MatchEnded)}, otrzymano: {p2AfterLeave?.Type ?? "null"}");
+
+
+        Console.WriteLine("\n\n11. Test rozłączenia na 30 sekund");
+        HttpResponseMessage disconnectRoomResponse = await httpClient.PostAsync("http://localhost:5000/api/rooms", null);
+        if (!disconnectRoomResponse.IsSuccessStatusCode)
+        {
+            Console.WriteLine($"Błąd tworzenia pokoju do testu rozłączenia: {disconnectRoomResponse.StatusCode}");
+            return;
+        }
+
+        string disconnectRoomJson = await disconnectRoomResponse.Content.ReadAsStringAsync();
+        using JsonDocument disconnectRoomDoc = JsonDocument.Parse(disconnectRoomJson);
+        string disconnectRoomCode = disconnectRoomDoc.RootElement.GetProperty("roomCode").GetString()!;
+        Console.WriteLine($"Utworzono pokój do testu rozłączenia: {disconnectRoomCode}\n");
+        
+        ClientWebSocket dcPlayer1 = new ClientWebSocket();
+        ClientWebSocket dcPlayer2 = new ClientWebSocket();
+
+        await dcPlayer1.ConnectAsync(new Uri("ws://localhost:5000/ws"), CancellationToken.None);
+        await dcPlayer2.ConnectAsync(new Uri("ws://localhost:5000/ws"), CancellationToken.None);
+
+        await SendEnvelopeAsync(dcPlayer1, new JoinRoom { RoomCode = disconnectRoomCode, Nickname = "DcPlayer1" });
+        await ReceiveEnvelopeAsync(dcPlayer1);
+
+        await SendEnvelopeAsync(dcPlayer2, new JoinRoom { RoomCode = disconnectRoomCode, Nickname = "DcPlayer2" });
+        await ReceiveEnvelopeAsync(dcPlayer2);
+
+        // odbieram wiadomości startowe dla obu graczy
+        await ReceiveEnvelopeAsync(dcPlayer1);
+        await ReceiveEnvelopeAsync(dcPlayer1);
+        await ReceiveEnvelopeAsync(dcPlayer2);
+        await ReceiveEnvelopeAsync(dcPlayer2);
+
+        // rozłączam pierwszego gracza
+        await dcPlayer1.CloseAsync(WebSocketCloseStatus.NormalClosure, "rozłączenie", CancellationToken.None);
+
+        Envelope? dcPlayer2Notified = await ReceiveEnvelopeAsync(dcPlayer2);
+        Console.WriteLine($"DcPlayer2 powiadomiony o rozłączeniu przeciwnika - oczekiwano: {nameof(OpponentDisconnected)}, otrzymano: {dcPlayer2Notified?.Type ?? "null"}");
+
+        Console.WriteLine("Oczekiwanie 31 sekund na koniec meczu po rozłączeniu...");
+        await Task.Delay(TimeSpan.FromSeconds(31));
+
+        Envelope? dcPlayer2MatchEnded = await ReceiveLongWaitEnvelopeAsync(dcPlayer2, TimeSpan.FromSeconds(5));
+        Console.WriteLine($"DcPlayer2 po 30s - oczekiwano: {nameof(MatchEnded)}, otrzymano: {dcPlayer2MatchEnded?.Type ?? "null"}");
+
+        if (dcPlayer2.State == WebSocketState.Open || dcPlayer2.State == WebSocketState.CloseReceived)
+        {
+            await dcPlayer2.CloseAsync(WebSocketCloseStatus.NormalClosure, "koniec", CancellationToken.None);
+        }
+
+        dcPlayer1.Dispose();
+        dcPlayer2.Dispose();
+
+        if (playerP1.State == WebSocketState.Open || playerP1.State == WebSocketState.CloseReceived)
+        {
+            await playerP1.CloseAsync(WebSocketCloseStatus.NormalClosure, "koniec", CancellationToken.None);
+        }
+
+        if (playerP2.State == WebSocketState.Open || playerP2.State == WebSocketState.CloseReceived)
+        {
+            await playerP2.CloseAsync(WebSocketCloseStatus.NormalClosure, "koniec", CancellationToken.None);
+        }
     }
 
     private static async Task SendEnvelopeAsync(WebSocket ws, ClientMessage payload)
@@ -252,5 +316,19 @@ class Program
         }
 
         return hand[0].GetProperty("instanceId").GetInt32();
+    }
+
+    private static async Task<Envelope?> ReceiveLongWaitEnvelopeAsync(WebSocket ws, TimeSpan timeout)
+    {
+        using var cts = new CancellationTokenSource(timeout);
+        byte[] buffer = new byte[1024 * 16];
+        WebSocketReceiveResult result = await ws.ReceiveAsync(new ArraySegment<byte>(buffer), cts.Token);
+
+        if (result.MessageType == WebSocketMessageType.Close)
+            return null;
+
+        string json = Encoding.UTF8.GetString(buffer, 0, result.Count);
+        Console.WriteLine($"Serwer wysyła do klienta: {json}");
+        return JsonSerializer.Deserialize<Envelope>(json, JsonOptions);
     }
 }

@@ -77,5 +77,33 @@ namespace MindDuck.Server.Models
             }
             return Player2Socket;
         }
+
+        public PlayerSeat GetOpponentSeat(PlayerSeat seat)
+        {
+            if (seat == PlayerSeat.P1)
+            {
+                return PlayerSeat.P2;
+            }
+
+            return PlayerSeat.P1;
+        }
+
+        public WebSocket? GetOpponentSocket(PlayerSeat seat)
+        {
+            PlayerSeat opponentSeat = GetOpponentSeat(seat);
+            return GetSocket(opponentSeat);
+        }
+
+        public void ClearPlayerSocket(PlayerSeat seat)
+        {
+            if (seat == PlayerSeat.P1)
+            {
+                Player1Socket = null;
+            }
+            else
+            {
+                Player2Socket = null;
+            }
+        }
     }
 }

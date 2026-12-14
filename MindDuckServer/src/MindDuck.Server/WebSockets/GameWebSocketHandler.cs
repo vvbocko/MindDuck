@@ -24,6 +24,7 @@ namespace MindDuck.Server.WebSockets
         private readonly IMatchRepository _matchRepository;
         private readonly ICardService _cardService;
         private readonly IGameEngine _gameEngine;
+        private readonly RoomDisconnectService _disconnectService = new RoomDisconnectService();
 
         private static readonly CompletedMatchesStore MatchEndNotifications = new CompletedMatchesStore();
 
@@ -54,83 +55,100 @@ namespace MindDuck.Server.WebSockets
             var buffer = new byte[1024 * 4];
             Room? currentRoom = null;
             PlayerSeat? currentSeat = null;
-
-            while (webSocket.State == WebSocketState.Open)
+            try
             {
-                WebSocketReceiveResult receiveResult;
-                try
+                while (webSocket.State == WebSocketState.Open)
                 {
-                    // odbieram wiadomość od klienta
-                    receiveResult = await webSocket.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None);
-                }
-                catch (WebSocketException)
-                {
-                    break;
-                }
-
-                if (receiveResult.MessageType == WebSocketMessageType.Close)
-                {
-                    if (webSocket.State == WebSocketState.CloseReceived || webSocket.State == WebSocketState.Open)
+                    WebSocketReceiveResult receiveResult;
+                    try
                     {
-                        await webSocket.CloseAsync(
-                            WebSocketCloseStatus.NormalClosure, "Połączenie zakończone.", CancellationToken.None);
+                        // odbieram wiadomość od klienta
+                        receiveResult = await webSocket.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None);
                     }
-                    break;
-                }
-
-                if (receiveResult.MessageType != WebSocketMessageType.Text) continue;
-
-                // zamiana bytów na string w formacie json
-                string jsonString = Encoding.UTF8.GetString(buffer, 0, receiveResult.Count);
-
-                Envelope? envelope;
-                try
-                {
-                    // rozpakowuję wiadomość 
-                    envelope = JsonSerializer.Deserialize<Envelope>(jsonString, SocketMessageSender.JsonOptions);
-                }
-                catch (JsonException)
-                {
-                    await _messageSender.SendAsync(webSocket, new Error
+                    catch (WebSocketException)
                     {
-                        Code = ErrorCode.BadJson,
-                        Message = "Niepoprawny format JSON."
-                    });
-                    continue;
-                }
-
-                if (envelope == null || string.IsNullOrWhiteSpace(envelope.Type))
-                {
-                    await _messageSender.SendAsync(webSocket, new Error
-                    {
-                        Code = ErrorCode.UnknownMessage,
-                        Message = "Brak typu wiadomości."
-                    });
-                    continue;
-                }
-
-                if (envelope.Type == nameof(JoinRoom))
-                {
-                    var joined = await HandleJoinRoomAsync(webSocket, envelope.Payload);
-                    if (joined.HasValue)
-                    {
-                        currentRoom = joined.Value.Room;
-                        currentSeat = joined.Value.Seat;
+                        break;
                     }
-                    continue;
-                }
 
-                if (currentRoom == null || currentSeat == null || currentRoom.MatchId == null)
-                {
-                    await _messageSender.SendAsync(webSocket, new Error
+                    if (receiveResult.MessageType == WebSocketMessageType.Close)
                     {
-                        Code = ErrorCode.NotInRoom,
-                        Message = "Najpierw dołącz do pokoju przez JoinRoom."
-                    });
-                    continue;
-                }
+                        if (webSocket.State == WebSocketState.CloseReceived || webSocket.State == WebSocketState.Open)
+                        {
+                            await webSocket.CloseAsync(
+                                WebSocketCloseStatus.NormalClosure, "Połączenie zakończone.", CancellationToken.None);
+                        }
+                        break;
+                    }
 
-                await HandleGameMessageAsync(webSocket, currentRoom, currentSeat.Value, envelope.Type, envelope.Payload);
+                    if (receiveResult.MessageType != WebSocketMessageType.Text) continue;
+
+                    // zamiana bytów na string w formacie json
+                    string jsonString = Encoding.UTF8.GetString(buffer, 0, receiveResult.Count);
+
+                    Envelope? envelope;
+                    try
+                    {
+                        // rozpakowuję wiadomość 
+                        envelope = JsonSerializer.Deserialize<Envelope>(jsonString, SocketMessageSender.JsonOptions);
+                    }
+                    catch (JsonException)
+                    {
+                        await _messageSender.SendAsync(webSocket, new Error
+                        {
+                            Code = ErrorCode.BadJson,
+                            Message = "Niepoprawny format JSON."
+                        });
+                        continue;
+                    }
+
+                    if (envelope == null || string.IsNullOrWhiteSpace(envelope.Type))
+                    {
+                        await _messageSender.SendAsync(webSocket, new Error
+                        {
+                            Code = ErrorCode.UnknownMessage,
+                            Message = "Brak typu wiadomości."
+                        });
+                        continue;
+                    }
+
+                    if (envelope.Type == nameof(JoinRoom))
+                    {
+                        var joined = await HandleJoinRoomAsync(webSocket, envelope.Payload);
+                        if (joined.HasValue)
+                        {
+                            currentRoom = joined.Value.Room;
+                            currentSeat = joined.Value.Seat;
+                        }
+                        continue;
+                    }
+
+                    if (envelope.Type == nameof(LeaveRoom))
+                    {
+                        if (currentRoom != null && currentSeat.HasValue)
+                        {
+                            await HandleLeaveRoomAsync(webSocket, currentRoom, currentSeat.Value);
+                        }
+                        break;
+                    }
+
+                    if (currentRoom == null || currentSeat == null || currentRoom.MatchId == null)
+                    {
+                        await _messageSender.SendAsync(webSocket, new Error
+                        {
+                            Code = ErrorCode.NotInRoom,
+                            Message = "Najpierw dołącz do pokoju przez JoinRoom."
+                        });
+                        continue;
+                    }
+
+                    await HandleGameMessageAsync(webSocket, currentRoom, currentSeat.Value, envelope.Type, envelope.Payload);
+                }
+            }
+            finally {
+                if (currentRoom != null && currentSeat.HasValue)
+                {
+                    await HandlePlayerDisconnectedAsync(webSocket, currentRoom, currentSeat.Value);
+                }
             }
         }
 
@@ -602,6 +620,144 @@ namespace MindDuck.Server.WebSockets
                 }
             }
             return MatchEndReason.CannotAct;
+        }
+
+        private async Task HandleLeaveRoomAsync(WebSocket webSocket, Room room, PlayerSeat leavingSeat)
+        {
+            if (room.MatchId == null)
+            {
+                return;
+            }
+
+            Guid matchId = room.MatchId.Value;
+            string matchIdText = matchId.ToString();
+            PlayerSeat opponentSeat = room.GetOpponentSeat(leavingSeat);
+            string databaseWinner = opponentSeat.ToString();
+
+            await room.RoomLock.WaitAsync();
+            try
+            {
+                room.ClearPlayerSocket(leavingSeat);
+                _disconnectService.CancelDisconnectTimer($"{matchIdText}:{PlayerSeat.P1}");
+                _disconnectService.CancelDisconnectTimer($"{matchIdText}:{PlayerSeat.P2}");
+
+                if (!MatchEndNotifications.RegisterFinishedMatch(matchIdText))
+                {
+                    return;
+                }
+
+                await _matchRepository.FinishMatchAsync(matchIdText, databaseWinner);
+
+                MatchEnded matchEnded = new MatchEnded
+                {
+                    Winner = opponentSeat,
+                    Reason = MatchEndReason.OpponentLeft
+                };
+
+                await SendMatchEndedAsync(room, matchEnded);
+            }
+            finally
+            {
+                room.RoomLock.Release();
+            }
+
+            if (webSocket.State == WebSocketState.Open || webSocket.State == WebSocketState.CloseReceived)
+            {
+                await webSocket.CloseAsync(WebSocketCloseStatus.NormalClosure, "Opuszczono pokój.", CancellationToken.None);
+            }
+        }
+
+        private async Task HandlePlayerDisconnectedAsync(WebSocket webSocket, Room room, PlayerSeat disconnectedSeat)
+        {
+            if (room.MatchId == null)
+            {
+                return;
+            }
+
+            Guid matchId = room.MatchId.Value;
+            string matchIdText = matchId.ToString();
+            PlayerSeat opponentSeat = room.GetOpponentSeat(disconnectedSeat);
+            string databaseWinner = opponentSeat.ToString();
+
+            WebSocket? opponentSocket = null;
+            bool startReconnectTimer = false;
+
+            await room.RoomLock.WaitAsync();
+            try
+            {
+                WebSocket? currentSocket = room.GetSocket(disconnectedSeat);
+                if (currentSocket == webSocket)
+                {
+                    room.ClearPlayerSocket(disconnectedSeat);
+                }
+
+                Match? match = _matchManager.GetMatch(matchId);
+                if (match == null || match.GameState.Phase == MindDuck.Rules.Models.GamePhase.Finished)
+                {
+                    return;
+                }
+
+                opponentSocket = room.GetOpponentSocket(disconnectedSeat);
+                startReconnectTimer = true;
+            }
+            finally
+            {
+                room.RoomLock.Release();
+            }
+
+            if (opponentSocket != null && opponentSocket.State == WebSocketState.Open)
+            {
+                OpponentDisconnected disconnectedMessage = new OpponentDisconnected
+                {
+                    SecondsToReconnect = Protocol.ReconnectSeconds
+                };
+                await _messageSender.SendAsync(opponentSocket, disconnectedMessage);
+            }
+
+            if (startReconnectTimer)
+            {
+                string disconnectKey = $"{matchIdText}:{disconnectedSeat}";
+                TimeSpan timeout = TimeSpan.FromSeconds(Protocol.ReconnectSeconds);
+
+                _disconnectService.StartDisconnectTimer(disconnectKey, timeout, async () =>
+                {
+                    await FinishMatchAfterDisconnectTimeoutAsync(room, matchId, opponentSeat, databaseWinner);
+                });
+            }
+        }
+
+        private async Task FinishMatchAfterDisconnectTimeoutAsync(Room room, Guid matchId, PlayerSeat winnerSeat, string databaseWinner)
+        {
+            string matchIdText = matchId.ToString();
+
+            await room.RoomLock.WaitAsync();
+            try
+            {
+                Match? match = _matchManager.GetMatch(matchId);
+                if (match == null || match.GameState.Phase == MindDuck.Rules.Models.GamePhase.Finished)
+                {
+                    return;
+                }
+
+                if (!MatchEndNotifications.RegisterFinishedMatch(matchIdText))
+                {
+                    return;
+                }
+
+                await _matchRepository.FinishMatchAsync(matchIdText, databaseWinner);
+
+                MatchEnded matchEnded = new MatchEnded
+                {
+                    Winner = winnerSeat,
+                    Reason = MatchEndReason.OpponentDisconnected
+                };
+
+                await SendMatchEndedAsync(room, matchEnded);
+            }
+            finally
+            {
+                room.RoomLock.Release();   
+            }
         }
 
         private async Task SendMatchEndedAsync(Room room, MatchEnded matchEnded)
