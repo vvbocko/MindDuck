@@ -5,6 +5,7 @@ using MindDuck.Rules.Results;
 using MindDuck.Rules.Effects;
 using System.Data;
 using System.Threading;
+using System.Runtime.CompilerServices;
 
 namespace MindDuck.Rules;
 
@@ -121,6 +122,9 @@ public sealed class GameEngine : IGameEngine
 
         PutIntoPlay(state, player, card);
 
+        if (state.PendingDecision?.Type == DecisionType.ChooseTarget)
+            return ApplyResult.Success(state);
+
         if (CheckGameOver(state))
             return ApplyResult.Success(state);
 
@@ -129,7 +133,7 @@ public sealed class GameEngine : IGameEngine
         return ApplyResult.Success(state);
     }
 
-    private static ApplyResult ApplyDecision(GameState state, Player player, SubmitDecisionCommand command)
+    private ApplyResult ApplyDecision(GameState state, Player player, SubmitDecisionCommand command)
     {
         PendingDecision? pending = state.PendingDecision;
 
@@ -146,11 +150,12 @@ public sealed class GameEngine : IGameEngine
         {
             DecisionType.MindDuck => ResolveMindDuck(state, player, command, pending),
             DecisionType.Block => ResolveBlock(state, player, command, pending),
+            DecisionType.ChooseTarget => ResolveChooseTarget(state, player, command, pending),
             _ => ApplyResult.Failure(ApplyErrorCode.InvalidCommand, "Unsupported decision type.")
         };
     }
 
-    private static ApplyResult ResolveMindDuck(GameState state, Player player, SubmitDecisionCommand command, PendingDecision pending)
+    private ApplyResult ResolveMindDuck(GameState state, Player player, SubmitDecisionCommand command, PendingDecision pending)
     {
         if (command.Accepted)
         {
@@ -159,6 +164,9 @@ public sealed class GameEngine : IGameEngine
 
             player.MindDucksLeft--;
             PutIntoPlay(state, player, pending.Card);
+
+            if (state.PendingDecision?.Type == DecisionType.ChooseTarget)
+                return ApplyResult.Success(state);
 
             state.PendingDecision = null;
 
@@ -171,6 +179,9 @@ public sealed class GameEngine : IGameEngine
         }
 
         PutIntoPlay(state, pending.RequestingPlayer, pending.Card);
+
+        if (state.PendingDecision?.Type == DecisionType.ChooseTarget)
+            return ApplyResult.Success(state);
 
         state.PendingDecision = null;
 
@@ -213,8 +224,16 @@ public sealed class GameEngine : IGameEngine
 
         attacker.RegisterAttack(state.Turn);
 
-        CardEffectResolver.Resolve(state, player, attacker, CardEffectTrigger.Attack);
+        CardEffectResult effectResult = CardEffectResolver.Resolve(state, player, attacker, CardEffectTrigger.Attack);
 
+        if (TryOpenTargetDecision(state, player, attacker, effectResult, PendingDecisionContinuation.ContinueAttack, forcedDefenderId))
+            return ApplyResult.Success(state);
+
+        return ContinueAttackAfterEffects(state, player, attacker, forcedDefenderId);
+    }
+
+    private ApplyResult ContinueAttackAfterEffects(GameState state, Player player, Card attacker, int? forcedDefenderId = null)
+    {
         if (CheckGameOver(state))
             return ApplyResult.Success(state);
 
@@ -223,6 +242,8 @@ public sealed class GameEngine : IGameEngine
             CompleteAttack(state, player, attacker);
             return ApplyResult.Success(state);
         }
+
+        Player opponent = state.GetOpponent(player);
 
         List<Card> possibleBlockers = GetEligibleBlockers(attacker, opponent, forcedDefenderId).ToList();
 
@@ -238,6 +259,7 @@ public sealed class GameEngine : IGameEngine
         }
 
         state.PendingDecision = new PendingDecision(Interlocked.Increment(ref _nextDecisionId), DecisionType.Block, player, opponent, attacker, forcedDefenderId);
+
         state.Phase = GamePhase.AwaitingDecision;
 
         return ApplyResult.Success(state);
@@ -290,6 +312,43 @@ public sealed class GameEngine : IGameEngine
         return ApplyResult.Success(state);
     }
 
+    private ApplyResult ResolveChooseTarget(GameState state, Player player, SubmitDecisionCommand command, PendingDecision pending)
+    {
+        if (pending.TargetPowerGreaterThan is not int threshold)
+            return ApplyResult.Failure(ApplyErrorCode.InvalidCommand, "Target power requirement is missing.");
+
+        if (command.TargetCardInstanceId is not int targetId)
+            return ApplyResult.Failure(ApplyErrorCode.InvalidCommand, "Target card ID is required.");
+
+        Player targetOwner = state.GetOpponent(pending.RequestingPlayer);
+
+        Card? target = targetOwner.Board.FindByInstanceId(targetId);
+
+        if (target is null)
+            return ApplyResult.Failure(ApplyErrorCode.InvalidCommand, "Target creature not found.");
+
+        if (target.Power <= threshold)
+            return ApplyResult.Failure(ApplyErrorCode.InvalidCommand, "Target creature does not have enough power.");
+
+        CardEffectResolver.Resolve(state, targetOwner, target, CardEffectTrigger.Defeated);
+
+        targetOwner.Board.Remove(target);
+        targetOwner.DiscardPile.Add(target);
+
+        state.PendingDecision = null;
+        state.Phase = GamePhase.Main;
+
+        if (CheckGameOver(state))
+            return ApplyResult.Success(state);
+
+        if (pending.Continuation == PendingDecisionContinuation.ContinueAttack)
+            return ContinueAttackAfterEffects(state, pending.RequestingPlayer, pending.Card, pending.ForcedDefenderCardId);
+
+        EndTurn(state, pending.RequestingPlayer);
+
+        return ApplyResult.Success(state);
+    }
+
     private static IEnumerable<Card> GetEligibleBlockers(Card attacker, Player defender, int? forcedDefenderId)
     {
         if (forcedDefenderId.HasValue)
@@ -304,12 +363,33 @@ public sealed class GameEngine : IGameEngine
         return defender.Board.Cards;
     }
 
-    private static void PutIntoPlay(GameState state, Player player, Card card)
+    private void PutIntoPlay(GameState state, Player player, Card card)
     {
         card.PrepareForPlay(state.Turn);
         player.Board.Add(card);
 
-        CardEffectResolver.Resolve(state, player, card, CardEffectTrigger.Play);
+        CardEffectResult effectResult = CardEffectResolver.Resolve(state, player, card, CardEffectTrigger.Play);
+
+        TryOpenTargetDecision(state, player, card, effectResult, PendingDecisionContinuation.EndTurn);
+    }
+
+    private bool TryOpenTargetDecision(GameState state, Player controller, Card source, CardEffectResult effectResult, PendingDecisionContinuation continuation, int? forcedDefenderId = null)
+    {
+        if (effectResult.TargetPowerGreaterThan is not int threshold)
+            return false;
+
+        Player opponent = state.GetOpponent(controller);
+
+        bool hasValidTargets = opponent.Board.Cards.Any(card => card.Power > threshold);
+
+        if (!hasValidTargets)
+            return false;
+
+        state.PendingDecision = new PendingDecision(Interlocked.Increment(ref _nextDecisionId), DecisionType.ChooseTarget, controller, controller, source, forcedDefenderCardId: forcedDefenderId,targetPowerGreaterThan: threshold, continuation: continuation);
+
+        state.Phase = GamePhase.AwaitingDecision;
+
+        return true;
     }
 
     private static void ResolveCombat(GameState state, Player attackerPlayer, Player defenderPlayer, Card attacker, Card defender)
@@ -494,6 +574,21 @@ public sealed class GameEngine : IGameEngine
 
                 foreach (Card card in GetEligibleBlockers(pending.Card, player, null))
                     actions.Add(new SubmitDecisionCommand(pending.DecisionId, DecisionType.Block, true, card.InstanceId));
+            }
+        }
+        else if (pending.Type == DecisionType.ChooseTarget)
+        {
+            if (pending.TargetPowerGreaterThan is int threshold)
+            {
+                Player opponent = state.GetOpponent(player);
+
+                foreach (Card card in opponent.Board.Cards)
+                {
+                    if (card.Power <= threshold)
+                        continue;
+
+                    actions.Add(new SubmitDecisionCommand(pending.DecisionId, DecisionType.ChooseTarget, true, targetCardInstanceId: card.InstanceId));
+                }
             }
         }
 

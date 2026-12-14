@@ -7,8 +7,10 @@ public sealed class GainLifeEffect(CardEffectTrigger trigger, int amount) : ICar
 {
     public CardEffectTrigger Trigger { get; } = trigger;
 
-    public void Execute(GameState state, Player controller, Player opponent, Card source)
+    public CardEffectResult Execute(GameState state, Player controller, Player opponent, Card source)
     {
         controller.Life += amount;
+
+        return CardEffectResult.Completed;
     }
 }

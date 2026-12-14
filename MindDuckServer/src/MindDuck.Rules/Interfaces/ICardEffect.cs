@@ -7,5 +7,5 @@ public interface ICardEffect
 {
     CardEffectTrigger Trigger { get; }
 
-    void Execute(GameState state, Player controller, Player opponent, Card source);
+    CardEffectResult Execute(GameState state, Player controller, Player opponent, Card source);
 }

@@ -63,14 +63,19 @@ public sealed class PostgreSqlMatchRepository : IMatchRepository
     public async Task FinishMatchAsync(
         string matchId,
         string winner,
+        string reason,
+        DateTimeOffset finishedAt,
         CancellationToken cancellationToken = default)
     {
         await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
         await using var command = new NpgsqlCommand(
-            "UPDATE matches SET winner = @winner, finished_at = CURRENT_TIMESTAMP WHERE match_id = @match_id",
+            "UPDATE matches SET winner = @winner, end_reason = @reason, finished_at = @finished_at " +
+            "WHERE match_id = @match_id",
             connection);
         command.Parameters.AddWithValue("match_id", matchId);
         command.Parameters.AddWithValue("winner", winner);
+        command.Parameters.AddWithValue("reason", reason);
+        command.Parameters.AddWithValue("finished_at", finishedAt);
 
         if (await command.ExecuteNonQueryAsync(cancellationToken) == 0)
         {

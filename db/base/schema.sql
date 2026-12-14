@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS matches (
     winner text,
     started_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     finished_at timestamptz,
+    end_reason text,
     CONSTRAINT matches_distinct_players_check CHECK (player1_id <> player2_id)
 );
 

@@ -7,8 +7,10 @@ public sealed class DemagePlayerEffects(CardEffectTrigger trigger, int amount) :
 {
     public CardEffectTrigger Trigger { get; } = trigger;
 
-    public void Execute(GameState state, Player controller, Player opponent, Card source)
+    public CardEffectResult Execute(GameState state, Player controller, Player opponent, Card source)
     {
         opponent.Life -= amount;
+
+        return CardEffectResult.Completed;
     }
 }
