@@ -131,6 +131,17 @@ namespace MindDuck.Server.WebSockets
                         break;
                     }
 
+                    if (envelope.Type == nameof(Rejoin))
+                    {
+                        var rejoined = await HandleRejoinAsync(webSocket, envelope.Payload);
+                        if (rejoined.HasValue)
+                        {
+                            currentRoom = rejoined.Value.Room;
+                            currentSeat = rejoined.Value.Seat;
+                        }
+                        continue;
+                    }
+
                     if (currentRoom == null || currentSeat == null || currentRoom.MatchId == null)
                     {
                         await _messageSender.SendAsync(webSocket, new Error
@@ -783,6 +794,12 @@ namespace MindDuck.Server.WebSockets
             {
                 await _messageSender.SendAsync(room.Player2Socket, matchEnded);
             }
+        }
+
+        private async Task<(Room Room, PlayerSeat Seat)?> HandleRejoinAsync(WebSocket webSocket, object? rawPayload)
+        {
+            // do dokończenia
+            return null;
         }
     }
 }

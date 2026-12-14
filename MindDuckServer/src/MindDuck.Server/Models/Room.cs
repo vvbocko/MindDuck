@@ -105,5 +105,17 @@ namespace MindDuck.Server.Models
                 Player2Socket = null;
             }
         }
+
+        public void SetPlayerSocket(PlayerSeat seat, WebSocket? socket)
+        {
+            if (seat == PlayerSeat.P1)
+            {
+                Player1Socket = socket;
+            }
+            else
+            {
+                Player2Socket = socket;
+            }
+        }
     }
 }
