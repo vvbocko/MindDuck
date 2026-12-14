@@ -658,7 +658,7 @@ namespace MindDuck.Server.WebSockets
                     return;
                 }
 
-                await _matchRepository.FinishMatchAsync(matchIdText, databaseWinner);
+                await _matchRepository.FinishMatchAsync(matchIdText, databaseWinner, MatchEndReason.OpponentLeft.ToString(), DateTimeOffset.UtcNow);
 
                 MatchEnded matchEnded = new MatchEnded
                 {
@@ -756,7 +756,7 @@ namespace MindDuck.Server.WebSockets
                     return;
                 }
 
-                await _matchRepository.FinishMatchAsync(matchIdText, databaseWinner);
+                await _matchRepository.FinishMatchAsync(matchIdText, databaseWinner, MatchEndReason.OpponentDisconnected.ToString(), DateTimeOffset.UtcNow);
 
                 MatchEnded matchEnded = new MatchEnded
                 {
