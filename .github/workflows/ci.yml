@@ -23,10 +23,9 @@ jobs:
         working-directory: MindDuckServer
         run: dotnet build MindDuck.slnx --configuration Release
 
-      # Turn this on when MindDuck.Rules.Tests has tests and is in MindDuck.slnx:
-      # - name: Unit tests
-      #   working-directory: MindDuckServer
-      #   run: dotnet test MindDuck.slnx --configuration Release --no-build
+      - name: Unit tests
+        working-directory: MindDuckServer
+        run: dotnet test MindDuck.slnx --configuration Release --no-build
 
   database:
     name: Database - schema.sql runs
