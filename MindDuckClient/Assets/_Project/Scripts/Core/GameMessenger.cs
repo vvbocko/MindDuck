@@ -9,7 +9,7 @@ namespace MindDuck.Client.Core
     public sealed class GameMessenger : MonoBehaviour
     {
         public static GameMessenger Instance;
-        public MatchMessageCache MatchCache;
+        public MatchMessageCache MatchCache { get; private set; }
         public IGameConnection connection;
         public IRestApi Rest;
         public string debugtestwillbedeleted;

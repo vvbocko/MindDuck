@@ -1,7 +1,6 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
-using static Unity.VisualScripting.AnnotationUtility;
 
 namespace MindDuck.Client.Match
 {

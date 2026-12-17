@@ -437,7 +437,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 356c9678d42f6314391b64a38425b24d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MindDuck.Client.Core.GameBootstrap
-  useFakeServer: 1
+  useFakeServer: 0
   serverUrl: ws://localhost:5000/ws
   roomCode: TEST
   nickname: BLUE
@@ -1182,8 +1182,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f155344a058f933408d717c252d54161, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MindDuck.Client.Match.HandFanLayout
-  cardSpacing: 135
-  radius: 1000
+  cardSpacing: 160
+  radius: 800
   flipVertically: 0
   moveSpeed: 20
 --- !u!1 &883778877
@@ -1952,8 +1952,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f155344a058f933408d717c252d54161, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MindDuck.Client.Match.HandFanLayout
-  cardSpacing: 100
-  radius: 700
+  cardSpacing: 160
+  radius: 800
   flipVertically: 1
   moveSpeed: 12
 --- !u!1 &1494532240
