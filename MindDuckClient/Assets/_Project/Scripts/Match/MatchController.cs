@@ -170,9 +170,36 @@ namespace MindDuck.Client.Match
         {
             decisionPanel.Hide();
 
-            bool youWon = _state != null && ended.Winner == _state.YourSeat;
-            statusText.text = youWon ? "You won!" : $"Game over ({ended.Reason})";
+            if (_state == null)
+            {
+                statusText.text = "Game over";
+                return;
+            }
+
+            if (ended.Winner == null)
+            {
+                statusText.text = "Draw!";
+                return;
+            }
+
+            bool youWon = ended.Winner == _state.YourSeat;
+            string result = youWon ? "You won!" : "You lost.";
+            string reason = DescribeEndReason(ended.Reason, youWon);
+            statusText.text = string.IsNullOrEmpty(reason) ? result : $"You lost. " + $"{result} {reason}";
             // opens game-over screen (networking/menus stuff).
+        }
+
+        private static string DescribeEndReason(MatchEndReason reason, bool youWon)
+        {
+            switch (reason)
+            {
+                case MatchEndReason.OpponentDisconnected:
+                    return youWon ? "Your opponent disconnected." : "You were disconnected for too long.";
+                case MatchEndReason.OpponentLeft:
+                    return youWon ? "Your opponent left the match." : "You left the match.";
+                default:
+                    return "";
+            }
         }
 
         private void OnConnectionLost()
