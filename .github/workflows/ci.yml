@@ -10,9 +10,31 @@ jobs:
   server:
     name: Server - build
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: mindduck
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - name: Get the code
         uses: actions/checkout@v6
+
+      - name: Initialize CI database
+        env:
+          PGPASSWORD: ci-only-password
+        run: |
+          psql -h localhost -U postgres -d mindduck -v ON_ERROR_STOP=1 -f db/base/schema.sql
+          postgres_container="$(docker ps --filter 'ancestor=postgres:17' --format '{{.ID}}' | head -1)"
+          docker cp data/cards/cards.json "$postgres_container:/tmp/cards.json"
+          psql -h localhost -U postgres -d mindduck -v ON_ERROR_STOP=1 -f db/base/002-seed-cards.sql
 
       - name: Install .NET (version from global.json)
         uses: actions/setup-dotnet@v5
@@ -26,6 +48,8 @@ jobs:
       - name: Unit tests
         working-directory: MindDuckServer
         run: dotnet test MindDuck.slnx --configuration Release --no-build
+        env:
+          MINDDUCK_TEST_CONNECTION_STRING: "Host=localhost;Port=5432;Database=mindduck;Username=postgres;Password=ci-only-password"
 
   database:
     name: Database - schema.sql runs

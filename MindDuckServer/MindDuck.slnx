@@ -6,6 +6,7 @@
     <Project Path="src/MindDuck.Server/MindDuck.Server.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/MindDuck.Persistence.Tests/MindDuck.Persistence.Tests.csproj" />
     <Project Path="tests/MindDuck.TestClient/MindDuck.TestClient.csproj" />
     <Project Path="tests/MindDuck.Rules.Tests/MindDuck.Rules.Tests.csproj" />
   </Folder>

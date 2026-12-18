@@ -5,6 +5,8 @@ namespace MindDuck.Persistence.Tests;
 
 public sealed class PostgreSqlFixture : IAsyncLifetime
 {
+    private const string ExternalConnectionStringEnvironmentVariable = "MINDDUCK_TEST_CONNECTION_STRING";
+
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17")
         .WithDatabase("mindduck_tests")
         .WithUsername("mindduck")
@@ -12,9 +14,18 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
         .Build();
 
     public NpgsqlDataSource DataSource { get; private set; } = null!;
+    private bool _usesExternalDatabase;
 
     public async Task InitializeAsync()
     {
+        string? externalConnectionString = Environment.GetEnvironmentVariable(ExternalConnectionStringEnvironmentVariable);
+        if (!string.IsNullOrWhiteSpace(externalConnectionString))
+        {
+            _usesExternalDatabase = true;
+            DataSource = NpgsqlDataSource.Create(externalConnectionString);
+            return;
+        }
+
         await _container.StartAsync();
         DataSource = NpgsqlDataSource.Create(_container.GetConnectionString());
 
@@ -42,7 +53,10 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
             await DataSource.DisposeAsync();
         }
 
-        await _container.DisposeAsync();
+        if (!_usesExternalDatabase)
+        {
+            await _container.DisposeAsync();
+        }
     }
 }
 
