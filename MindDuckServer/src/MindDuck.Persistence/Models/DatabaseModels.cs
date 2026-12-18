@@ -36,6 +36,12 @@ public class MatchResult
     public int? Player1Id { get; set; }
     public int? Player2Id { get; set; }
     public string? Winner { get; set; }
+    public DateTime StartedAtUtc { get; set; }
+    public DateTime? EndedAtUtc { get; set; }
+    public string P1Nickname { get; set; } = string.Empty;
+    public string P2Nickname { get; set; } = string.Empty;
+    public string? EndReason { get; set; }
+    public int TurnCount { get; set; }
 }
 
 public class Player

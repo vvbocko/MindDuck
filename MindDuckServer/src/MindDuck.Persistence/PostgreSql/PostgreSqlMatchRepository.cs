@@ -92,9 +92,14 @@ public sealed class PostgreSqlMatchRepository : IMatchRepository
 
         await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
         await using var command = new NpgsqlCommand(
-            "SELECT match_id, player1_id, player2_id, winner " +
-            "FROM matches WHERE finished_at IS NOT NULL " +
-            "ORDER BY finished_at DESC, match_id LIMIT @limit",
+            "SELECT m.match_id, m.player1_id, m.player2_id, m.winner, " +
+            "m.started_at, m.finished_at, p1.name, p2.name, m.end_reason, " +
+            "(SELECT COUNT(*) FROM match_events e WHERE e.match_id = m.match_id) " +
+            "FROM matches m " +
+            "JOIN players p1 ON p1.id = m.player1_id " +
+            "JOIN players p2 ON p2.id = m.player2_id " +
+            "WHERE m.finished_at IS NOT NULL " +
+            "ORDER BY m.finished_at DESC, m.match_id LIMIT @limit",
             connection);
         command.Parameters.AddWithValue("limit", limit);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
@@ -107,7 +112,13 @@ public sealed class PostgreSqlMatchRepository : IMatchRepository
                 MatchId = reader.GetString(0),
                 Player1Id = reader.IsDBNull(1) ? null : reader.GetInt32(1),
                 Player2Id = reader.IsDBNull(2) ? null : reader.GetInt32(2),
-                Winner = reader.IsDBNull(3) ? null : reader.GetString(3)
+                Winner = reader.IsDBNull(3) ? null : reader.GetString(3),
+                StartedAtUtc = reader.GetFieldValue<DateTimeOffset>(4).UtcDateTime,
+                EndedAtUtc = reader.IsDBNull(5) ? null : reader.GetFieldValue<DateTimeOffset>(5).UtcDateTime,
+                P1Nickname = reader.GetString(6),
+                P2Nickname = reader.GetString(7),
+                EndReason = reader.IsDBNull(8) ? null : reader.GetString(8),
+                TurnCount = checked((int)reader.GetInt64(9))
             });
         }
 

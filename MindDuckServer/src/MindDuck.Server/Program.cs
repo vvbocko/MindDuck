@@ -98,6 +98,34 @@ app.MapGet("/api/cards", async (ICardRepository repo, CancellationToken cancella
         {Trigger = ability.Trigger, Effect = ability.Effect, Value = ability.Value}).ToList(), ArtKey = card.ArtKey}).ToList();
 });
 
+app.MapGet("/api/matches/recent", async (IMatchRepository repo, int? limit, CancellationToken cancellationToken) =>
+{
+    int requestedLimit = limit ?? 20;
+    if (requestedLimit < 0)
+    {
+        return Results.BadRequest(new { Message = "Limit cannot be negative." });
+    }
+
+    var matches = await repo.GetRecentAsync(requestedLimit, cancellationToken);
+
+    var summaries = matches.Select(match =>
+    {
+        PlayerSeat? winner = Enum.TryParse<PlayerSeat>(match.Winner, out var parsedWinner)
+            ? parsedWinner
+            : null;
+        MatchEndReason? endReason = Enum.TryParse<MatchEndReason>(match.EndReason, out var parsedEndReason)
+            ? parsedEndReason
+            : null;
+
+        return new MatchSummaryDto
+        {
+            MatchId = match.MatchId, StartedAtUtc = match.StartedAtUtc, EndedAtUtc = match.EndedAtUtc, P1Nickname = match.P1Nickname, P2Nickname = match.P2Nickname, Winner = winner, EndReason = endReason, TurnCount = match.TurnCount
+        };
+    }).ToList();
+
+    return Results.Ok(summaries);
+});
+
 app.MapPost("/api/rooms", (RoomManager roomManager) =>
 {
     string roomCode = roomManager.CreateRoom();
