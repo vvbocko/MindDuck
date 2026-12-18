@@ -7,8 +7,14 @@ using MindDuck.Rules;
 using MindDuck.Rules.Fakes;
 using MindDuck.Rules.Interfaces;
 using Microsoft.AspNetCore.StaticFiles;
+using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+});
 
 var allowedCorsOrigins = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 foreach (string origin in builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>())
@@ -83,7 +89,14 @@ app.UseWebSockets();
 
 // endpointy API tutaj beda
 app.MapGet("/api/cards", async (ICardRepository repo, CancellationToken cancellationToken) =>
-    await repo.GetAllCardsAsync(cancellationToken));
+{
+    var cards = await repo.GetAllCardsAsync(cancellationToken);
+
+    return cards.Select(card => new CardDefinitionDto
+    {   Id = card.CardId, Name = card.Name, Power = card.Power, Keyword = card.Keyword,
+        Abilities = card.Abilities.Select(ability => new AbilityDto 
+        {Trigger = ability.Trigger, Effect = ability.Effect, Value = ability.Value}).ToList(), ArtKey = card.ArtKey}).ToList();
+});
 
 app.MapPost("/api/rooms", (RoomManager roomManager) =>
 {
