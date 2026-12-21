@@ -83,7 +83,18 @@ app.UseCors("WebGL");
 app.UseDefaultFiles();
 var contentTypes = new FileExtensionContentTypeProvider();
 contentTypes.Mappings[".data"] = "application/octet-stream";
-app.UseStaticFiles(new StaticFileOptions { ContentTypeProvider = contentTypes });
+app.UseStaticFiles(new StaticFileOptions 
+{ 
+    ContentTypeProvider = contentTypes,
+    OnPrepareResponse = ctx =>
+    {
+        // refresh index.html 
+        if (ctx.File.Name == "index.html")
+        {
+            ctx.Context.Response.Headers.CacheControl = "no-cache";
+        }
+    }
+});
 
 app.UseWebSockets();
 
