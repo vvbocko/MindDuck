@@ -1,24 +1,3 @@
-// FakeGameConnection - pretends to be the server, so the Unity screens can be built WITHOUT a server.
-//
-// WHY IT EXISTS
-//   The real WebSocketGameConnection and the server's game loop aren't ready. This class implements
-//   the same IGameConnection, but answers by itself, inside Unity, like a small scripted match vs "Bot":
-//     - JoinRoom    -> a starting game: 5 cards in your hand, 5 hidden cards in Bot's hand
-//     - PlayCard    -> your card goes to your board, you draw back to 5, then it's Bot's turn
-//     - Attack      -> Bot loses 1 life (no blocking yet), then it's Bot's turn
-//     - Bot's turn  -> after 1 second Bot plays a card or attacks you (it alternates)
-//     - every 2nd card Bot plays asks YOU "use a Mindbug?" (DecisionRequired) - answer with
-//       SubmitDecision(decisionId, "use" or "pass"). This lets the DecisionPanel be built and tested.
-//   It is NOT the real rules (no blocking, no keywords, no abilities). The server will do that.
-//
-// WHAT IT SENDS
-//   Exactly what the real server will send: every change = a NEW StateUpdate with a higher Sequence
-//   and the complete GameStateView; questions = DecisionRequired; errors = ActionRejected.
-//   The card ids (definitionId) exist in data/cards/cards.json, so a card catalog can show them.
-//
-// WHO OWNS IT
-//   The networking owner. Extend it freely (blocking, reconnect...) - the game screen won't change.
-
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -29,8 +8,6 @@ namespace MindDuck.Client.Networking
 {
     public sealed class FakeGameConnection : IGameConnection
     {
-        // Some events are never raised by this fake. Without this line Unity shows
-        // "warning CS0067: The event ... is never used". Harmless.
 #pragma warning disable CS0067
         public event Action<RoomJoined> RoomJoined;
         public event Action<MatchStarted> MatchStarted;
@@ -145,7 +122,7 @@ namespace MindDuck.Client.Networking
             CardRefDto card = _cardWaitingForMindbug;
             var creature = new CreatureDto { InstanceId = card.InstanceId, DefinitionId = card.DefinitionId };
 
-            if (optionId == "use")
+            if (optionId == "accept")
             {
                 // Rules 4.2: the creature joins YOUR board, and Bot takes another turn.
                 _cardWaitingForMindbug = null;
@@ -156,7 +133,7 @@ namespace MindDuck.Client.Networking
                 SendState(Event(GameEventType.CardMindbugged, PlayerSeat.P1, card.InstanceId));
                 RunBotTurnLater();
             }
-            else if (optionId == "pass")
+            else if (optionId == "decline")
             {
                 _cardWaitingForMindbug = null;
                 _state.Opponent.Board.Add(creature);
@@ -165,7 +142,7 @@ namespace MindDuck.Client.Networking
             }
             else
             {
-                Reject(ErrorCode.InvalidDecision, $"Unknown option '{optionId}'. Use 'use' or 'pass'.");
+                Reject(ErrorCode.InvalidDecision, $"Unknown option '{optionId}'. Use 'accept' or 'decline'.");
             }
         }
 
@@ -284,8 +261,8 @@ namespace MindDuck.Client.Networking
                 Prompt = $"{BotName} played {card.DefinitionId}. Use one of your Mindbugs to take it?",
                 Options = new List<DecisionOptionDto>
                 {
-                    new DecisionOptionDto { OptionId = "use", Label = "Use a Mindbug" },
-                    new DecisionOptionDto { OptionId = "pass", Label = $"Let {BotName} have it" }
+                    new DecisionOptionDto { OptionId = "accept", Label = "Use a Mindbug" },
+                    new DecisionOptionDto { OptionId = "decline", Label = $"Let {BotName} have it" }
                 }
             });
         }
