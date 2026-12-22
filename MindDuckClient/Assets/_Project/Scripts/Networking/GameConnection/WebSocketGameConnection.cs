@@ -76,7 +76,7 @@ namespace MindDuck.Client.Networking
                         break;
                     case nameof(OpponentDisconnected):
                         payload = root["payload"]!.ToObject(typeof(MindDuck.Contracts.OpponentDisconnected))!;
-                        OpponentConnectionChanged?.Invoke(false, (int)payload);
+                        OpponentConnectionChanged?.Invoke(false, ((OpponentDisconnected)payload).SecondsToReconnect);
                         break;
                     case nameof(OpponentReconnected):
                         OpponentConnectionChanged?.Invoke(true, 0);
@@ -92,7 +92,7 @@ namespace MindDuck.Client.Networking
                     default:
                         throw new InvalidOperationException($"Unknown type: {typeName}");
                 }
-            };
+            }; 
 
             _ = websocket.Connect();
 

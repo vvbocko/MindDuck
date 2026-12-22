@@ -13,11 +13,13 @@ namespace MindDuck.Client.Match
         [SerializeField] private PlayerInfoView yourInfo;
         [SerializeField] private HandView yourHand;
         [SerializeField] private BoardView yourBoard;
+        [SerializeField] private PlayerIconView yourIcon;
 
         [Header("Opponent side")]
         [SerializeField] private PlayerInfoView opponentInfo;
         [SerializeField] private HandView opponentHand;
         [SerializeField] private BoardView opponentBoard;
+        [SerializeField] private PlayerIconView opponentIcon;
 
         [Header("Middle")]
         [SerializeField] private TMP_Text statusText;
@@ -31,10 +33,13 @@ namespace MindDuck.Client.Match
         private IGameConnection _connection;
         private GameStateView _state;
         private int _lastSequence = -1;
-        
+        private DecisionRouter _decisions;
+
         public void Initialize(IGameConnection connection, ICardCatalog catalog)
         {
             _connection = connection;
+            _decisions = new DecisionRouter(connection);
+            _decisions.ModeChanged += OnDecisionModeChanged;
 
             yourHand.Initialize(catalog);
             yourBoard.Initialize(catalog);
@@ -45,6 +50,7 @@ namespace MindDuck.Client.Match
             yourHand.CardClicked += OnYourHandCardClicked;
             yourBoard.CreatureClicked += OnYourCreatureClicked;
             opponentBoard.CreatureClicked += OnOpponentCreatureClicked;
+            yourIcon.Clicked += OnYourIconClicked;
 
             yourHand.CardHoverChanged += OnCardHoverChanged;
             yourBoard.CardHoverChanged += OnCardHoverChanged;
@@ -123,9 +129,14 @@ namespace MindDuck.Client.Match
             _lastSequence = update.Sequence;
             _state = update.State;
 
+            if (!IsWaitingForYourDecision())
+            {
+                _decisions.Clear();
+            }
+
             Redraw(_state);
 
-            // could ad danimations? use update.Events
+            // could add animations? use update.Events
         }
 
         private void Redraw(GameStateView state)
@@ -135,15 +146,28 @@ namespace MindDuck.Client.Match
             yourInfo.Show(state.You.Nickname, state.You.Life, state.You.MindbugsLeft, state.You.DrawPileCount, isYourTurn);
             opponentInfo.Show(state.Opponent.Nickname, state.Opponent.Life, state.Opponent.MindbugsLeft, state.Opponent.DrawPileCount,!isYourTurn);
 
+            yourIcon.Show(state.You.Nickname);
+            opponentIcon.Show(state.Opponent.Nickname);
+
+            // icon clicked while you block = take the hit
+            yourIcon.SetClickable(_decisions.Mode == DecisionMode.Block);
+            opponentIcon.SetClickable(false);
+
             yourHand.ShowCards(state.You.Hand, state.LegalActions.PlayableCardIds);
             opponentHand.ShowHidden(state.Opponent.HandCount);
 
-            yourBoard.Show(state.You.Board, state.LegalActions.AttackerIds);
-            opponentBoard.Show(state.Opponent.Board, NoIds);
+            // during block - highlight possible blockers
+            ICollection<int> yourBoardHighlights = _decisions.Mode == DecisionMode.Block ? _decisions.TargetIds : state.LegalActions.AttackerIds;
 
-            statusText.text = DescribeTurn(state);
+            // when choosing a target - highlight the enemy creatures you can pick
+            ICollection<int> opponentBoardHighlights = _decisions.Mode == DecisionMode.ChooseTarget ? _decisions.TargetIds : NoIds;
 
-            if (!IsWaitingForYourDecision())
+            yourBoard.Show(state.You.Board, yourBoardHighlights);
+            opponentBoard.Show(state.Opponent.Board, opponentBoardHighlights);
+
+            statusText.text = DescribeTurn(state, _decisions.Mode);
+
+            if (_decisions.Mode == DecisionMode.None)
             {
                 decisionPanel.Hide();
             }
@@ -151,8 +175,29 @@ namespace MindDuck.Client.Match
 
         private void OnDecisionRequired(DecisionRequired decision)
         {
-            decisionPanel.Show(decision);
+            _decisions.Begin(decision);
+
+            if (NeedsPanel(_decisions.Mode))
+            {
+                decisionPanel.Show(decision);
+            }
+            else
+            {
+                decisionPanel.Hide();
+            }
+
             Debug.Log($"[MatchController] Decision {decision.DecisionId} ({decision.Kind}): {decision.Prompt}");
+        }
+
+        private static bool NeedsPanel(DecisionMode mode)
+        {
+            switch (mode)
+            {
+                case DecisionMode.UseMindDuck: return true;   // false after: MindDuck tokens + Skip (5b, 4)
+                case DecisionMode.Block: return false;         // false after: your icon = take the hit
+                case DecisionMode.ChooseTarget: return true;  // false after: purple targets (9)
+                default: return true;                         // Frenzy / unknown: always the panel
+            }
         }
 
         private void OnActionRejected(ActionRejected rejected)
@@ -169,6 +214,7 @@ namespace MindDuck.Client.Match
         private void OnMatchEnded(MatchEnded ended)
         {
             decisionPanel.Hide();
+            _decisions.Clear();
 
             if (_state == null)
             {
@@ -185,7 +231,7 @@ namespace MindDuck.Client.Match
             bool youWon = ended.Winner == _state.YourSeat;
             string result = youWon ? "You won!" : "You lost.";
             string reason = DescribeEndReason(ended.Reason, youWon);
-            statusText.text = string.IsNullOrEmpty(reason) ? result : $"You lost. " + $"{result} {reason}";
+            statusText.text = string.IsNullOrEmpty(reason) ? result : $"{result} {reason}";
             // opens game-over screen (networking/menus stuff).
         }
 
@@ -193,6 +239,10 @@ namespace MindDuck.Client.Match
         {
             switch (reason)
             {
+                case MatchEndReason.LifeZero:
+                    return youWon ? "" : "You have no HP left.";
+                case MatchEndReason.CannotAct:
+                    return youWon ? "" : "You could not make a move.";
                 case MatchEndReason.OpponentDisconnected:
                     return youWon ? "Your opponent disconnected." : "You were disconnected for too long.";
                 case MatchEndReason.OpponentLeft:
@@ -213,6 +263,13 @@ namespace MindDuck.Client.Match
             Debug.LogWarning($"[MatchController] Server error ({error.Code}): {error.Message}");
         }
 
+        private void OnDecisionModeChanged(DecisionMode mode)
+        {
+            if (_state != null)
+            {
+                Redraw(_state);
+            }
+        }
 
         private void OnYourHandCardClicked(int cardInstanceId)
         {
@@ -228,15 +285,34 @@ namespace MindDuck.Client.Match
         {
             if (_state == null) return;
 
+            if (_decisions.Mode == DecisionMode.Block)
+            {
+                _decisions.BlockWith(creatureInstanceId);
+                return;
+            }
+
             if (_state.LegalActions.AttackerIds.Contains(creatureInstanceId))
             {
                 _connection.Attack(creatureInstanceId);
             }
         }
 
+        private void OnYourIconClicked()
+        {
+            if (_decisions.Mode == DecisionMode.Block)
+            {
+                _decisions.TakeHit();
+            }
+        }
+
         private void OnOpponentCreatureClicked(int creatureInstanceId)
         {
             if (_state == null) return;
+
+            if (_decisions.Mode == DecisionMode.ChooseTarget)
+            {
+                _decisions.ChooseTarget(creatureInstanceId);
+            }
 
             Debug.Log($"[MatchController] boop {creatureInstanceId}");
 
@@ -259,18 +335,27 @@ namespace MindDuck.Client.Match
 
         private void OnDecisionOptionChosen(int decisionId, string optionId)
         {
-            _connection.SubmitDecision(decisionId, optionId);
+            _decisions.SubmitOption(decisionId, optionId);
         }
 
-        private static string DescribeTurn(GameStateView state)
+        private static string DescribeTurn(GameStateView state, DecisionMode mode)
         {
             if (state.Phase == GamePhase.GameOver) return "Game over";
 
             if (state.Phase == GamePhase.AwaitingDecision)
             {
-                return state.WaitingForSeat == state.YourSeat
-                    ? "Your decision..."
-                    : $"Waiting for {state.Opponent.Nickname}...";
+                if(state.WaitingForSeat != state.YourSeat)
+                {
+                    return $"Waiting for {state.Opponent.Nickname}...";
+                }
+                    
+                switch (mode)
+                {
+                    case DecisionMode.UseMindDuck: return "Use a MindDuck on this card?";
+                    case DecisionMode.Block: return "Block: click one of your creatures, or your icon to take the hit";
+                    case DecisionMode.ChooseTarget: return "Choose a target: click an enemy creature";
+                    default: return "Your decision...";
+                }
             }
 
             return state.ActiveSeat == state.YourSeat
