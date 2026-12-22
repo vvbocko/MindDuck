@@ -18,5 +18,13 @@ namespace MindDuck.Server.Models
                 return true;
             }
         }
+
+        public bool IsMatchActive(string matchId)
+        {
+            lock (_lock)
+            {
+                return !_finishedMatches.Contains(matchId);
+            }
+        }
     }
 }

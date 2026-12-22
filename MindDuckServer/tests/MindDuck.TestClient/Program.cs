@@ -260,14 +260,105 @@ class Program
         dcPlayer1.Dispose();
         dcPlayer2.Dispose();
 
-        if (playerP1.State == WebSocketState.Open || playerP1.State == WebSocketState.CloseReceived)
+
+        Console.WriteLine("\n\n12. Test rozłączenia i ponownego dołączenia");
+
+        HttpResponseMessage rejoinRoomResponse = await httpClient.PostAsync("http://localhost:5000/api/rooms", null);
+        if (!rejoinRoomResponse.IsSuccessStatusCode)
         {
-            await playerP1.CloseAsync(WebSocketCloseStatus.NormalClosure, "koniec", CancellationToken.None);
+            Console.WriteLine($"Błąd tworzenia pokoju do testu rejoin: {rejoinRoomResponse.StatusCode}");
+            return;
         }
 
-        if (playerP2.State == WebSocketState.Open || playerP2.State == WebSocketState.CloseReceived)
+        string rejoinRoomJson = await rejoinRoomResponse.Content.ReadAsStringAsync();
+        using JsonDocument rejoinRoomDoc = JsonDocument.Parse(rejoinRoomJson);
+        string rejoinRoomCode = rejoinRoomDoc.RootElement.GetProperty("roomCode").GetString()!;
+        Console.WriteLine($"Utworzono pokój do testu rejoin: {rejoinRoomCode}\n");
+
+        ClientWebSocket rjPlayer1 = new ClientWebSocket();
+        ClientWebSocket rjPlayer2 = new ClientWebSocket();
+
+        await rjPlayer1.ConnectAsync(new Uri("ws://localhost:5000/ws"), CancellationToken.None);
+        await rjPlayer2.ConnectAsync(new Uri("ws://localhost:5000/ws"), CancellationToken.None);
+
+        await SendEnvelopeAsync(rjPlayer1, new JoinRoom { RoomCode = rejoinRoomCode, Nickname = "RjPlayer1" });
+        Envelope? rjP1Joined = await ReceiveEnvelopeAsync(rjPlayer1);
+        string? rjPlayer1Token = ((JsonElement)rjP1Joined!.Payload!).GetProperty("playerToken").GetString();
+
+        await SendEnvelopeAsync(rjPlayer2, new JoinRoom { RoomCode = rejoinRoomCode, Nickname = "RjPlayer2" });
+        await ReceiveEnvelopeAsync(rjPlayer2);
+
+        await ReceiveEnvelopeAsync(rjPlayer1); // MatchStarted
+        Envelope? rjP1StartState = await ReceiveEnvelopeAsync(rjPlayer1); // StateUpdate
+        await ReceiveEnvelopeAsync(rjPlayer2); // MatchStarted
+        await ReceiveEnvelopeAsync(rjPlayer2); // StateUpdate
+
+        // rozłączam pierwszego gracza
+        await rjPlayer1.CloseAsync(WebSocketCloseStatus.NormalClosure, "rozłączenie do rejoin", CancellationToken.None);
+
+        Envelope? rjPlayer2Disconnected = await ReceiveEnvelopeAsync(rjPlayer2);
+        Console.WriteLine($"RjPlayer2 - oczekiwano: {nameof(OpponentDisconnected)}, otrzymano: {rjPlayer2Disconnected?.Type ?? "null"}\n");
+
+        // nowy socket dla RjPlayer1 i ponowne dołączenie z tokenem
+        using ClientWebSocket rjPlayer1Reconnected = new ClientWebSocket();
+        await rjPlayer1Reconnected.ConnectAsync(new Uri("ws://localhost:5000/ws"), CancellationToken.None);
+
+        await SendEnvelopeAsync(rjPlayer1Reconnected, new Rejoin
         {
-            await playerP2.CloseAsync(WebSocketCloseStatus.NormalClosure, "koniec", CancellationToken.None);
+            RoomCode = rejoinRoomCode,
+            PlayerToken = rjPlayer1Token!
+        });
+
+        Envelope? rjP1StateAfterRejoin = await ReceiveEnvelopeAsync(rjPlayer1Reconnected);
+        Envelope? rjP2Reconnected = await ReceiveEnvelopeAsync(rjPlayer2);
+        Console.WriteLine($"RjPlayer1 po Rejoin - oczekiwano: {nameof(StateUpdate)}, otrzymano: {rjP1StateAfterRejoin?.Type ?? "null"}");
+        Console.WriteLine($"RjPlayer2 po Rejoin - oczekiwano: {nameof(OpponentReconnected)}, otrzymano: {rjP2Reconnected?.Type ?? "null"}\n");
+
+        try
+        {
+            if (rjPlayer1Reconnected.State == WebSocketState.Open || rjPlayer1Reconnected.State == WebSocketState.CloseReceived)
+            {
+                await rjPlayer1Reconnected.CloseAsync(WebSocketCloseStatus.NormalClosure, "koniec", CancellationToken.None);
+            }
+        }
+        catch (WebSocketException)
+        {
+        }
+
+        try
+        {
+            if (rjPlayer2.State == WebSocketState.Open || rjPlayer2.State == WebSocketState.CloseReceived)
+            {
+                await rjPlayer2.CloseAsync(WebSocketCloseStatus.NormalClosure, "koniec", CancellationToken.None);
+            }
+        }
+        catch (WebSocketException)
+        {
+        }
+
+        rjPlayer1.Dispose();
+        rjPlayer2.Dispose();
+
+        try
+        {
+            if (playerP1.State == WebSocketState.Open || playerP1.State == WebSocketState.CloseReceived)
+            {
+                await playerP1.CloseAsync(WebSocketCloseStatus.NormalClosure, "koniec", CancellationToken.None);
+            }
+        }
+        catch (WebSocketException)
+        {
+        }
+
+        try
+        {
+            if (playerP2.State == WebSocketState.Open || playerP2.State == WebSocketState.CloseReceived)
+            {
+                await playerP2.CloseAsync(WebSocketCloseStatus.NormalClosure, "koniec", CancellationToken.None);
+            }
+        }
+        catch (WebSocketException)
+        {
         }
     }
 
@@ -322,7 +413,16 @@ class Program
     {
         using var cts = new CancellationTokenSource(timeout);
         byte[] buffer = new byte[1024 * 16];
-        WebSocketReceiveResult result = await ws.ReceiveAsync(new ArraySegment<byte>(buffer), cts.Token);
+        WebSocketReceiveResult result;
+        try
+        {
+            result = await ws.ReceiveAsync(new ArraySegment<byte>(buffer), cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            Console.WriteLine("Timeout oczekiwania na MatchEnded.");
+            return null;
+        }
 
         if (result.MessageType == WebSocketMessageType.Close)
             return null;

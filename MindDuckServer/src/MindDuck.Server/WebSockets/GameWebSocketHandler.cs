@@ -766,8 +766,15 @@ namespace MindDuck.Server.WebSockets
                 {
                     return;
                 }
-
-                await _matchRepository.FinishMatchAsync(matchIdText, databaseWinner, MatchEndReason.OpponentDisconnected.ToString(), DateTimeOffset.UtcNow);
+                
+                try
+                {
+                    await _matchRepository.FinishMatchAsync(matchIdText, databaseWinner, MatchEndReason.OpponentDisconnected.ToString(), DateTimeOffset.UtcNow);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Błąd FinishMatchAsync po rozłączeniu ({matchIdText}): {ex}");
+                }
 
                 MatchEnded matchEnded = new MatchEnded
                 {
@@ -775,7 +782,14 @@ namespace MindDuck.Server.WebSockets
                     Reason = MatchEndReason.OpponentDisconnected
                 };
 
-                await SendMatchEndedAsync(room, matchEnded);
+                try
+                {
+                    await SendMatchEndedAsync(room, matchEnded);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Błąd SendMatchEndedAsync po rozłączeniu ({matchIdText}): {ex}");
+                }
             }
             finally
             {
@@ -798,8 +812,106 @@ namespace MindDuck.Server.WebSockets
 
         private async Task<(Room Room, PlayerSeat Seat)?> HandleRejoinAsync(WebSocket webSocket, object? rawPayload)
         {
-            // do dokończenia
-            return null;
+            if (rawPayload is not JsonElement payloadElement)
+            {
+                await _messageSender.SendAsync(webSocket, new Error
+                {
+                    Code = ErrorCode.BadJson,
+                    Message = "Niepoprawny payload dla Rejoin."
+                });
+                return null;
+            }
+
+            var rejoinData = payloadElement.Deserialize<Rejoin>(SocketMessageSender.JsonOptions);
+            if (rejoinData == null || string.IsNullOrWhiteSpace(rejoinData.RoomCode) || string.IsNullOrWhiteSpace(rejoinData.PlayerToken))
+            {
+                await _messageSender.SendAsync(webSocket, new Error
+                {
+                    Code = ErrorCode.InvalidToken,
+                    Message = "Brak kodu pokoju lub tokenu gracza."
+                });
+                return null;
+            }
+
+            var targetRoom = _roomManager.GetRoom(rejoinData.RoomCode);
+            if (targetRoom == null || targetRoom.MatchId == null)
+            {
+                await _messageSender.SendAsync(webSocket, new Error
+                {
+                    Code = ErrorCode.InvalidToken,
+                    Message = "Niepoprawny kod pokoju lub token gracza."
+                });
+                return null;
+            }
+
+            PlayerSeat? matchedSeat = null;
+            if (targetRoom.Player1Token == rejoinData.PlayerToken)
+            {
+                matchedSeat = PlayerSeat.P1;
+            }
+            else if (targetRoom.Player2Token == rejoinData.PlayerToken)
+            {
+                matchedSeat = PlayerSeat.P2;
+            }
+
+            if (!matchedSeat.HasValue)
+            {
+                await _messageSender.SendAsync(webSocket, new Error
+                {
+                    Code = ErrorCode.InvalidToken,
+                    Message = "Niepoprawny token gracza."
+                });
+                return null;
+            }
+
+            PlayerSeat seat = matchedSeat.Value;
+            Guid matchId = targetRoom.MatchId.Value;
+            string matchIdText = matchId.ToString();
+
+            Match? match = null;
+            WebSocket? opponentSocket = null;
+
+            await targetRoom.RoomLock.WaitAsync();
+            try
+            {
+                match = _matchManager.GetMatch(matchId);
+                if (match == null || match.GameState.Phase == MindDuck.Rules.Models.GamePhase.Finished || !MatchEndNotifications.IsMatchActive(matchIdText))
+                {
+                    await _messageSender.SendAsync(webSocket, new Error
+                    {
+                        Code = ErrorCode.InvalidToken,
+                        Message = "Mecz już się zakończył lub token wygasł."
+                    });
+                    return null;
+                }
+
+                targetRoom.SetPlayerSocket(seat, webSocket);
+                _disconnectService.CancelDisconnectTimer($"{matchIdText}:{seat}");
+                opponentSocket = targetRoom.GetOpponentSocket(seat);
+
+                Player? rejoiningPlayer = targetRoom.GetPlayer(seat);
+                if (rejoiningPlayer != null)
+                {
+                    await _messageSender.SendAsync(webSocket, new StateUpdate
+                    {
+                        Sequence = targetRoom.NextSequence(),
+                        State = _viewBuilder.Build(match.MatchId, match.GameState, rejoiningPlayer, seat)
+                    });
+                }
+
+                await SendDecisionToDecidingPlayerAsync(targetRoom, match);
+
+                if (opponentSocket != null && opponentSocket.State == WebSocketState.Open)
+                {
+                    await _messageSender.SendAsync(opponentSocket, new OpponentReconnected());
+                }
+            }
+            finally
+            {
+                targetRoom.RoomLock.Release();
+            }
+
+            return (targetRoom, seat);
         }
     }
 }
