@@ -13,11 +13,13 @@ namespace MindDuck.Client.Match
         [SerializeField] private PlayerInfoView yourInfo;
         [SerializeField] private HandView yourHand;
         [SerializeField] private BoardView yourBoard;
+        [SerializeField] private PlayerIconView yourIcon;
 
         [Header("Opponent side")]
         [SerializeField] private PlayerInfoView opponentInfo;
         [SerializeField] private HandView opponentHand;
         [SerializeField] private BoardView opponentBoard;
+        [SerializeField] private PlayerIconView opponentIcon;
 
         [Header("Middle")]
         [SerializeField] private TMP_Text statusText;
@@ -48,6 +50,7 @@ namespace MindDuck.Client.Match
             yourHand.CardClicked += OnYourHandCardClicked;
             yourBoard.CreatureClicked += OnYourCreatureClicked;
             opponentBoard.CreatureClicked += OnOpponentCreatureClicked;
+            yourIcon.Clicked += OnYourIconClicked;
 
             yourHand.CardHoverChanged += OnCardHoverChanged;
             yourBoard.CardHoverChanged += OnCardHoverChanged;
@@ -143,6 +146,13 @@ namespace MindDuck.Client.Match
             yourInfo.Show(state.You.Nickname, state.You.Life, state.You.MindbugsLeft, state.You.DrawPileCount, isYourTurn);
             opponentInfo.Show(state.Opponent.Nickname, state.Opponent.Life, state.Opponent.MindbugsLeft, state.Opponent.DrawPileCount,!isYourTurn);
 
+            yourIcon.Show(state.You.Nickname);
+            opponentIcon.Show(state.Opponent.Nickname);
+
+            // icon clicked while you block = take the hit
+            yourIcon.SetClickable(_decisions.Mode == DecisionMode.Block);
+            opponentIcon.SetClickable(false);
+
             yourHand.ShowCards(state.You.Hand, state.LegalActions.PlayableCardIds);
             opponentHand.ShowHidden(state.Opponent.HandCount);
 
@@ -184,7 +194,7 @@ namespace MindDuck.Client.Match
             switch (mode)
             {
                 case DecisionMode.UseMindDuck: return true;   // false after: MindDuck tokens + Skip (5b, 4)
-                case DecisionMode.Block: return true;         // false after: your icon = take the hit (6, 7a)
+                case DecisionMode.Block: return false;         // false after: your icon = take the hit
                 case DecisionMode.ChooseTarget: return true;  // false after: purple targets (9)
                 default: return true;                         // Frenzy / unknown: always the panel
             }
@@ -287,6 +297,14 @@ namespace MindDuck.Client.Match
             }
         }
 
+        private void OnYourIconClicked()
+        {
+            if (_decisions.Mode == DecisionMode.Block)
+            {
+                _decisions.TakeHit();
+            }
+        }
+
         private void OnOpponentCreatureClicked(int creatureInstanceId)
         {
             if (_state == null) return;
@@ -334,7 +352,7 @@ namespace MindDuck.Client.Match
                 switch (mode)
                 {
                     case DecisionMode.UseMindDuck: return "Use a MindDuck on this card?";
-                    case DecisionMode.Block: return "Block the attack: click one of your creatures, or take the hit";
+                    case DecisionMode.Block: return "Block: click one of your creatures, or your icon to take the hit";
                     case DecisionMode.ChooseTarget: return "Choose a target: click an enemy creature";
                     default: return "Your decision...";
                 }
