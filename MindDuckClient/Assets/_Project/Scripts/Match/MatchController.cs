@@ -14,12 +14,14 @@ namespace MindDuck.Client.Match
         [SerializeField] private HandView yourHand;
         [SerializeField] private BoardView yourBoard;
         [SerializeField] private PlayerIconView yourIcon;
+        [SerializeField] private TokensColumnView yourTokens;
 
         [Header("Opponent side")]
         [SerializeField] private PlayerInfoView opponentInfo;
         [SerializeField] private HandView opponentHand;
         [SerializeField] private BoardView opponentBoard;
         [SerializeField] private PlayerIconView opponentIcon;
+        [SerializeField] private TokensColumnView opponentTokens;
 
         [Header("Middle")]
         [SerializeField] private TMP_Text statusText;
@@ -51,6 +53,7 @@ namespace MindDuck.Client.Match
             yourBoard.CreatureClicked += OnYourCreatureClicked;
             opponentBoard.CreatureClicked += OnOpponentCreatureClicked;
             yourIcon.Clicked += OnYourIconClicked;
+            yourTokens.Clicked += OnYourTokenClicked;
 
             yourHand.CardHoverChanged += OnCardHoverChanged;
             yourBoard.CardHoverChanged += OnCardHoverChanged;
@@ -148,6 +151,9 @@ namespace MindDuck.Client.Match
 
             yourIcon.Show(state.You.Nickname);
             opponentIcon.Show(state.Opponent.Nickname);
+
+            yourTokens.Show(state.You.MindbugsLeft, _decisions.Mode == DecisionMode.UseMindDuck);
+            opponentTokens.Show(state.Opponent.MindbugsLeft, clickable: false);
 
             // icon clicked while you block = take the hit
             yourIcon.SetClickable(_decisions.Mode == DecisionMode.Block);
@@ -305,6 +311,14 @@ namespace MindDuck.Client.Match
             }
         }
 
+        private void OnYourTokenClicked()
+        {
+            if (_decisions.Mode == DecisionMode.UseMindDuck)
+            {
+                _decisions.UseMindDuck();
+            }
+        }
+
         private void OnOpponentCreatureClicked(int creatureInstanceId)
         {
             if (_state == null) return;
@@ -351,7 +365,7 @@ namespace MindDuck.Client.Match
                     
                 switch (mode)
                 {
-                    case DecisionMode.UseMindDuck: return "Use a MindDuck on this card?";
+                    case DecisionMode.UseMindDuck: return "Use a MindDuck on this card? Click one of your MindDucks";
                     case DecisionMode.Block: return "Block: click one of your creatures, or your icon to take the hit";
                     case DecisionMode.ChooseTarget: return "Choose a target: click an enemy creature";
                     default: return "Your decision...";
