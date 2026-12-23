@@ -25,6 +25,9 @@ namespace MindDuck.Client.Match
 
         [Header("Middle")]
         [SerializeField] private TMP_Text statusText;
+        [SerializeField] private CoinView coin;
+        [SerializeField] private HeartView yourHeart;
+        [SerializeField] private HeartView opponentHeart;
         [SerializeField] private DecisionPanel decisionPanel;
 
         [Header("Tooltip")]
@@ -54,6 +57,7 @@ namespace MindDuck.Client.Match
             opponentBoard.CreatureClicked += OnOpponentCreatureClicked;
             yourIcon.Clicked += OnYourIconClicked;
             yourTokens.Clicked += OnYourTokenClicked;
+            coin.SkipClicked += OnSkipClicked;
 
             yourHand.CardHoverChanged += OnCardHoverChanged;
             yourBoard.CardHoverChanged += OnCardHoverChanged;
@@ -155,6 +159,11 @@ namespace MindDuck.Client.Match
             yourTokens.Show(state.You.MindbugsLeft, _decisions.Mode == DecisionMode.UseMindDuck);
             opponentTokens.Show(state.Opponent.MindbugsLeft, clickable: false);
 
+            yourHeart.Show(state.You.Life);
+            opponentHeart.Show(state.Opponent.Life);
+
+            coin.Show(DescribeCoin(state, _decisions.Mode));
+
             // icon clicked while you block = take the hit
             yourIcon.SetClickable(_decisions.Mode == DecisionMode.Block);
             opponentIcon.SetClickable(false);
@@ -199,7 +208,7 @@ namespace MindDuck.Client.Match
         {
             switch (mode)
             {
-                case DecisionMode.UseMindDuck: return true;   // false after: MindDuck tokens + Skip (5b, 4)
+                case DecisionMode.UseMindDuck: return false;   // tokens = use, coin's Skip = decline
                 case DecisionMode.Block: return false;         // false after: your icon = take the hit
                 case DecisionMode.ChooseTarget: return true;  // false after: purple targets (9)
                 default: return true;                         // Frenzy / unknown: always the panel
@@ -221,6 +230,8 @@ namespace MindDuck.Client.Match
         {
             decisionPanel.Hide();
             _decisions.Clear();
+
+            coin.Show(CoinState.GameOver);
 
             if (_state == null)
             {
@@ -319,6 +330,14 @@ namespace MindDuck.Client.Match
             }
         }
 
+        private void OnSkipClicked()
+        {
+            if (_decisions.Mode == DecisionMode.UseMindDuck)
+            {
+                _decisions.SkipMindDuck();
+            }
+        }
+
         private void OnOpponentCreatureClicked(int creatureInstanceId)
         {
             if (_state == null) return;
@@ -376,6 +395,26 @@ namespace MindDuck.Client.Match
                 ? $"Turn {state.TurnNumber}: your turn - play a card or attack"
                 : $"Turn {state.TurnNumber}: {state.Opponent.Nickname}'s turn";
           
+        }
+
+        private static CoinState DescribeCoin(GameStateView state, DecisionMode mode)
+        {
+            if (state.Phase == GamePhase.GameOver) return CoinState.GameOver;
+
+            if (state.Phase == GamePhase.AwaitingDecision)
+            {
+                if (state.WaitingForSeat != state.YourSeat) return CoinState.Waiting;
+
+                switch (mode)
+                {
+                    case DecisionMode.UseMindDuck: return CoinState.UseMindDuck;
+                    case DecisionMode.Block: return CoinState.Block;
+                    case DecisionMode.ChooseTarget: return CoinState.ChooseTarget;
+                    default: return CoinState.Waiting;
+                }
+            }
+
+            return state.ActiveSeat == state.YourSeat ? CoinState.YourTurn : CoinState.OpponentTurn;
         }
     }
 }

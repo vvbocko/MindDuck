@@ -1,16 +1,16 @@
+using TMPro;
 using UnityEngine;
 
-public class HeartView : MonoBehaviour
+namespace MindDuck.Client.Match
 {
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
-    void Start()
+    //player's heart with their HP number
+    public sealed class HeartView : MonoBehaviour
     {
-        
-    }
+        [SerializeField] private TMP_Text lifeText;
 
-    // Update is called once per frame
-    void Update()
-    {
-        
+        public void Show(int life)
+        {
+            lifeText.text = life.ToString();
+        }
     }
 }
