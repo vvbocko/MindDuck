@@ -10,18 +10,20 @@ namespace MindDuck.Client.Match
     public class MatchController : MonoBehaviour
     {
         [Header("Your side")]
-        [SerializeField] private PlayerInfoView yourInfo;
         [SerializeField] private HandView yourHand;
         [SerializeField] private BoardView yourBoard;
         [SerializeField] private PlayerIconView yourIcon;
         [SerializeField] private TokensColumnView yourTokens;
+        [SerializeField] private PileView yourDrawPile;
+        [SerializeField] private PileView yourDiscardPile;
 
         [Header("Opponent side")]
-        [SerializeField] private PlayerInfoView opponentInfo;
         [SerializeField] private HandView opponentHand;
         [SerializeField] private BoardView opponentBoard;
         [SerializeField] private PlayerIconView opponentIcon;
         [SerializeField] private TokensColumnView opponentTokens;
+        [SerializeField] private PileView opponentDrawPile;
+        [SerializeField] private PileView opponentDiscardPile;
 
         [Header("Middle")]
         [SerializeField] private TMP_Text statusText;
@@ -148,11 +150,6 @@ namespace MindDuck.Client.Match
 
         private void Redraw(GameStateView state)
         {
-            bool isYourTurn = (state.ActiveSeat == state.YourSeat);
-
-            yourInfo.Show(state.You.Nickname, state.You.Life, state.You.MindbugsLeft, state.You.DrawPileCount, isYourTurn);
-            opponentInfo.Show(state.Opponent.Nickname, state.Opponent.Life, state.Opponent.MindbugsLeft, state.Opponent.DrawPileCount,!isYourTurn);
-
             yourIcon.Show(state.You.Nickname);
             opponentIcon.Show(state.Opponent.Nickname);
 
@@ -161,6 +158,11 @@ namespace MindDuck.Client.Match
 
             yourHeart.Show(state.You.Life);
             opponentHeart.Show(state.Opponent.Life);
+
+            yourDrawPile.Show(state.You.DrawPileCount);
+            yourDiscardPile.Show(state.You.Discard?.Count ?? 0);
+            opponentDrawPile.Show(state.Opponent.DrawPileCount);
+            opponentDiscardPile.Show(state.Opponent.Discard?.Count ?? 0);
 
             coin.Show(DescribeCoin(state, _decisions.Mode));
 
