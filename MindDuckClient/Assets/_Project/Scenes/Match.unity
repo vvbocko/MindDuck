@@ -1063,8 +1063,8 @@ GameObject:
   m_Component:
   - component: {fileID: 883778878}
   - component: {fileID: 883778881}
-  - component: {fileID: 883778880}
   - component: {fileID: 883778879}
+  - component: {fileID: 883778882}
   m_Layer: 5
   m_Name: YourBoard
   m_TagString: Untagged
@@ -1105,32 +1105,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BoardView
   creaturePrefab: {fileID: 9145595566453615095, guid: 18f6a4a3a4001304aad51d1b2a803694, type: 3}
   layoutContainer: {fileID: 883778878}
---- !u!114 &883778880
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 883778877}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 30649d3a9faa99c48a7b1166b86bf2a0, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.HorizontalLayoutGroup
-  m_Padding:
-    m_Left: 0
-    m_Right: 0
-    m_Top: 0
-    m_Bottom: 0
-  m_ChildAlignment: 4
-  m_Spacing: 12
-  m_ChildForceExpandWidth: 0
-  m_ChildForceExpandHeight: 0
-  m_ChildControlWidth: 0
-  m_ChildControlHeight: 0
-  m_ChildScaleWidth: 0
-  m_ChildScaleHeight: 0
-  m_ReverseArrangement: 0
 --- !u!114 &883778881
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1153,6 +1127,19 @@ MonoBehaviour:
   m_LayoutPriority: 1
   m_MaxWidth: -1
   m_MaxHeight: -1
+--- !u!114 &883778882
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 883778877}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 58f9a2f656583a848808f7e32de874f9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MindDuck.Client.Match.BoardSlotLayout
+  slotSpacing: 172
 --- !u!224 &949363471 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 5381099899295700812, guid: 78b3c1769d1b7424eb326e0ebab564d1, type: 3}
@@ -3656,8 +3643,8 @@ GameObject:
   m_Component:
   - component: {fileID: 2127568448}
   - component: {fileID: 2127568451}
-  - component: {fileID: 2127568450}
   - component: {fileID: 2127568449}
+  - component: {fileID: 2127568452}
   m_Layer: 5
   m_Name: OpponentBoard
   m_TagString: Untagged
@@ -3698,32 +3685,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BoardView
   creaturePrefab: {fileID: 9145595566453615095, guid: 18f6a4a3a4001304aad51d1b2a803694, type: 3}
   layoutContainer: {fileID: 2127568448}
---- !u!114 &2127568450
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2127568447}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 30649d3a9faa99c48a7b1166b86bf2a0, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.HorizontalLayoutGroup
-  m_Padding:
-    m_Left: 0
-    m_Right: 0
-    m_Top: 0
-    m_Bottom: 0
-  m_ChildAlignment: 4
-  m_Spacing: 12
-  m_ChildForceExpandWidth: 0
-  m_ChildForceExpandHeight: 0
-  m_ChildControlWidth: 0
-  m_ChildControlHeight: 0
-  m_ChildScaleWidth: 0
-  m_ChildScaleHeight: 0
-  m_ReverseArrangement: 0
 --- !u!114 &2127568451
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3746,6 +3707,19 @@ MonoBehaviour:
   m_LayoutPriority: 1
   m_MaxWidth: -1
   m_MaxHeight: -1
+--- !u!114 &2127568452
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2127568447}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 58f9a2f656583a848808f7e32de874f9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MindDuck.Client.Match.BoardSlotLayout
+  slotSpacing: 172
 --- !u!1001 &381155896461718816
 PrefabInstance:
   m_ObjectHideFlags: 0
