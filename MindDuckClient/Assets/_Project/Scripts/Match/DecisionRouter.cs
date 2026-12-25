@@ -67,13 +67,11 @@ namespace MindDuck.Client.Match
 
         public bool SkipMindDuck() => Submit(DecisionMode.UseMindDuck, o => o.OptionId == DeclineOptionId);
 
-        public bool BlockWith(int creatureInstanceId) =>
-            Submit(DecisionMode.Block, o => o.TargetInstanceId == creatureInstanceId);
+        public bool BlockWith(int creatureInstanceId) => Submit(DecisionMode.Block, o => o.TargetInstanceId == creatureInstanceId);
 
         public bool TakeHit() => Submit(DecisionMode.Block, o => o.TargetInstanceId == null);
 
-        public bool ChooseTarget(int creatureInstanceId) =>
-            Submit(DecisionMode.ChooseTarget, o => o.TargetInstanceId == creatureInstanceId);
+        public bool ChooseTarget(int creatureInstanceId) => Submit(DecisionMode.ChooseTarget, o => o.TargetInstanceId == creatureInstanceId);
 
         public bool SubmitOption(int decisionId, string optionId)
         {
@@ -83,10 +81,16 @@ namespace MindDuck.Client.Match
 
         private bool Submit(DecisionMode expectedMode, Predicate<DecisionOptionDto> matches)
         {
-            if (Current == null || Mode != expectedMode) return false;
+            if (Current == null || Mode != expectedMode)
+            {
+                return false;
+            }
 
             DecisionOptionDto option = Current.Options.Find(matches);
-            if (option == null) return false;
+            if (option == null)
+            {
+                return false;
+            }
 
             int decisionId = Current.DecisionId;
             Clear();
