@@ -24,6 +24,9 @@ else
     exit 1
 fi
 
+# Avoid Compose Bake when the host does not have Buildx installed.
+export COMPOSE_BAKE=0
+
 if [[ ${1:-} == "--install-systemd" ]]; then
     systemctl enable --now docker >/dev/null
     systemctl enable --now tailscaled >/dev/null
@@ -39,7 +42,7 @@ Requires=docker.service tailscaled.service
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=${SCRIPT_DIR}/deploy.sh --boot
-TimeoutStartSec=300
+TimeoutStartSec=900
 
 [Install]
 WantedBy=multi-user.target

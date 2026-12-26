@@ -83,23 +83,50 @@ public sealed class CardService(ICardRepository cardRepository) : ICardService
             _ => throw new NotSupportedException($"Card ability trigger '{ability.Trigger}' is not supported.")
         };
 
-        if (ability.Effect == AbilityEffect.GainLife)
+        return ability.Effect switch
         {
-            int amount = ability.Value ?? 2;
-            if (amount <= 0)
-            {
-                throw new InvalidOperationException("GainLife abilities require a positive value.");
-            }
+            AbilityEffect.GainLife => new GainLifeEffect(trigger, ValidatePositiveValue(ability, 2)),
+            AbilityEffect.DefeatEnemyCreature => new DefeatEnemyCreatureEffect(trigger, ValidateNonNegativeValue(ability)),
+            AbilityEffect.OpponentDiscards => new OpponentDiscardsEffect(trigger, ValidatePositiveValue(ability)),
+            _ => throw new NotSupportedException(
+                $"Card ability effect '{ability.Effect}' is not supported by the rules engine.")
+        };
+    }
 
-            return new GainLifeEffect(trigger, amount);
-        }
-        else
+    private static int ValidatePositiveValue(CardAbility ability, int? defaultValue = null)
+    {
+        int? valueOrDefault = ability.Value ?? defaultValue;
+        if (!valueOrDefault.HasValue)
         {
-            //TODO : implement other AbilityEffects
-            return new GainLifeEffect(trigger, 0);
+            throw new InvalidOperationException(
+                $"Card ability effect '{ability.Effect}' requires a positive value.");
         }
 
-        throw new NotSupportedException(
-            $"Card ability effect '{ability.Effect}' is not supported by the rules engine.");
+        int value = valueOrDefault.Value;
+        if (value <= 0)
+        {
+            throw new InvalidOperationException(
+                $"Card ability effect '{ability.Effect}' requires a positive value.");
+        }
+
+        return value;
+    }
+
+    private static int ValidateNonNegativeValue(CardAbility ability)
+    {
+        if (!ability.Value.HasValue)
+        {
+            throw new InvalidOperationException(
+                $"Card ability effect '{ability.Effect}' requires a value.");
+        }
+
+        int value = ability.Value.Value;
+        if (value < 0)
+        {
+            throw new InvalidOperationException(
+                $"Card ability effect '{ability.Effect}' requires a non-negative value.");
+        }
+
+        return value;
     }
 }
