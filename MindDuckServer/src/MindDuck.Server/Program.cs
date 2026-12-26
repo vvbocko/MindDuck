@@ -140,7 +140,29 @@ app.MapGet("/api/matches/recent", async (IMatchRepository repo, int? limit, Canc
 app.MapPost("/api/rooms", (RoomManager roomManager) =>
 {
     string roomCode = roomManager.CreateRoom();
-    return Results.Ok(new { RoomCode = roomCode });
+    return Results.Created($"/api/rooms/{roomCode}", new CreateRoomResponse { RoomCode = roomCode });
+});
+
+app.MapGet("/api/rooms/{code}", (string code, RoomManager roomManager) =>
+{
+    var room = roomManager.GetRoom(code);
+    if (room is null)
+    {
+        return Results.NotFound(new ErrorResponse
+        {
+            Code = ErrorCode.RoomNotFound,
+            Message = "Room not found."
+        });
+    }
+
+    int players = (room.Player1Nickname is null ? 0 : 1) + (room.Player2Nickname is null ? 0 : 1);
+
+    return Results.Ok(new RoomInfoDto
+    {
+        RoomCode = room.RoomCode,
+        Status = room.Status,
+        Players = players
+    });
 });
 
 app.Map(Protocol.WebSocketPath, async context =>
